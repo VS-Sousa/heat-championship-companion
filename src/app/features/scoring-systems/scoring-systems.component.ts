@@ -5,21 +5,27 @@ import { ScoringSystemsService } from '../../core/services/scoring-systems.servi
 import { SessionService } from '../../core/services/session.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
 
 @Component({
   selector: 'app-scoring-systems',
   standalone: true,
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, EmptyStateComponent, DialogEscDirective],
   templateUrl: './scoring-systems.component.html',
 })
 export class ScoringSystemsComponent implements OnInit {
   private readonly service = inject(ScoringSystemsService);
   private readonly i18n = inject(I18nService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly session = inject(SessionService);
 
   readonly systems = signal<ScoringSystem[]>([]);
   readonly error = signal<string | null>(null);
+  readonly success = signal<string | null>(null);
   readonly loading = signal(true);
+  readonly saving = signal(false);
   readonly formOpen = signal(false);
 
   editingId: string | null = null;
@@ -38,10 +44,8 @@ export class ScoringSystemsComponent implements OnInit {
     this.error.set(null);
     try {
       this.systems.set(await this.service.list());
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load scoring systems.'
-      );
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -58,6 +62,7 @@ export class ScoringSystemsComponent implements OnInit {
 
   startCreate(): void {
     this.resetForm();
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -68,6 +73,7 @@ export class ScoringSystemsComponent implements OnInit {
     this.bonusFastestLap = system.bonusFastestLap;
     this.bonusPole = system.bonusPole;
     this.bonusDriverOfDay = system.bonusDriverOfDay;
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -77,7 +83,9 @@ export class ScoringSystemsComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    if (this.saving()) return;
     this.error.set(null);
+    this.saving.set(true);
     try {
       const tokens = this.pointsText
         .split(',')
@@ -103,20 +111,32 @@ export class ScoringSystemsComponent implements OnInit {
         await this.service.create(payload);
       }
       this.closeForm();
+      this.success.set(this.i18n.t('common.saved'));
       await this.reload();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Save failed.');
+      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
+    } finally {
+      this.saving.set(false);
     }
   }
 
   async remove(system: ScoringSystem): Promise<void> {
     if (system.isBuiltin) return;
-    if (!confirm(`Delete scoring system "${system.name}"?`)) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('common.confirmDeleteTitle'),
+      message: this.i18n.t('common.confirmDeleteMessage', { name: system.name }),
+      confirmLabel: this.i18n.t('scoring.deleteBtn'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    this.error.set(null);
     try {
       await this.service.remove(system.id);
+      this.success.set(this.i18n.t('common.deleted'));
       await this.reload();
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Delete failed.');
+    } catch {
+      this.error.set(this.i18n.t('common.deleteFailed'));
     }
   }
 }

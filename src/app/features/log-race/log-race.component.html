@@ -23,7 +23,11 @@
 </ol>
 
 @if (error()) {
-  <div class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3" role="alert">
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
     {{ error() }}
   </div>
 }
@@ -282,7 +286,7 @@
                     </span>
                     {{ driverLabel(row.driverId) }}
                     @if (isSubstituted(row)) {
-                      <span class="ml-1 text-[10px] uppercase tracking-widest text-heat-yellow">
+                      <span class="ml-1 text-xs uppercase tracking-widest text-heat-yellow">
                         {{ 'logRace.substituted' | t }}
                       </span>
                     }
@@ -297,7 +301,7 @@
                       [style.backgroundColor]="carById(row.carId)?.colorHex || 'transparent'"
                     ></span>
                     {{ carById(row.carId)?.name }}
-                    <span class="text-[10px] uppercase tracking-widest text-heat-muted">
+                    <span class="text-xs uppercase tracking-widest text-heat-muted">
                       🔒
                     </span>
                   </p>
@@ -459,7 +463,7 @@
               <div class="col-span-2 flex justify-end md:col-span-7">
                 <button
                   type="button"
-                  class="heat-btn-ghost text-sm text-heat-red"
+                  class="heat-btn-danger text-sm"
                   (click)="removeEntryRow(i)"
                   [disabled]="entries().length <= 1"
                 >

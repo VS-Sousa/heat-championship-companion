@@ -24,6 +24,7 @@ export class TrackDetailComponent implements OnInit {
   readonly drivers = signal<TrackDriverHistoryRow[]>([]);
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
+  private trackId: string | null = null;
 
   countryText(value: string): string {
     return countryLabel(value, this.i18n.lang());
@@ -32,15 +33,22 @@ export class TrackDetailComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
+    this.trackId = id;
+    await this.reload();
+  }
+
+  async reload(): Promise<void> {
+    if (!this.trackId) return;
     this.loading.set(true);
+    this.error.set(null);
     try {
-      const track = await this.tracksService.getById(id);
+      const track = await this.tracksService.getById(this.trackId);
       if (!track) throw new Error('Track not found.');
-      const drivers = await this.racesService.getTrackDriverHistory(id);
+      const drivers = await this.racesService.getTrackDriverHistory(this.trackId);
       this.track.set(track);
       this.drivers.set(drivers);
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Failed to load.');
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }

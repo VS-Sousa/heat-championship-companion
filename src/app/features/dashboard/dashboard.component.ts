@@ -14,6 +14,8 @@ import { RacesService } from '../../core/services/races.service';
 import { TracksService } from '../../core/services/tracks.service';
 import { SessionService } from '../../core/services/session.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { formatDriverName } from '../../core/utils/driver-display';
 import {
   DriverKindFilter,
@@ -30,6 +32,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
     TranslatePipe,
     DriverKindFilterComponent,
     SearchableSelectComponent,
+    EmptyStateComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
@@ -38,6 +41,7 @@ export class DashboardComponent implements OnInit {
   private readonly championshipsService = inject(ChampionshipsService);
   private readonly racesService = inject(RacesService);
   private readonly tracksService = inject(TracksService);
+  private readonly i18n = inject(I18nService);
   readonly session = inject(SessionService);
 
   readonly loading = signal(true);
@@ -106,10 +110,8 @@ export class DashboardComponent implements OnInit {
         this.selectedChampionshipId.set(null);
         this.standings.set([]);
       }
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load dashboard.'
-      );
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }

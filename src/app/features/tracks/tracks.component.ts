@@ -8,24 +8,37 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { countryLabel, countryOptions, resolveCountryCode } from '../../core/data/countries';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
 
 @Component({
   selector: 'app-tracks',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, RouterLink, SearchableSelectComponent],
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    RouterLink,
+    SearchableSelectComponent,
+    EmptyStateComponent,
+    DialogEscDirective,
+  ],
   templateUrl: './tracks.component.html',
   styleUrl: './tracks.component.css',
 })
 export class TracksComponent implements OnInit {
   private readonly tracksService = inject(TracksService);
   private readonly i18n = inject(I18nService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly session = inject(SessionService);
 
   readonly countryOptions = computed(() => countryOptions(this.i18n.lang()));
 
   readonly tracks = signal<Track[]>([]);
   readonly error = signal<string | null>(null);
+  readonly success = signal<string | null>(null);
   readonly loading = signal(true);
+  readonly saving = signal(false);
   readonly formOpen = signal(false);
 
   editingId: string | null = null;
@@ -44,10 +57,8 @@ export class TracksComponent implements OnInit {
     this.error.set(null);
     try {
       this.tracks.set(await this.tracksService.list());
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load tracks.'
-      );
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -79,6 +90,7 @@ export class TracksComponent implements OnInit {
 
   startCreate(): void {
     this.resetForm();
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -89,6 +101,7 @@ export class TracksComponent implements OnInit {
     this.lengthSpaces = track.lengthSpaces ?? null;
     this.laps = track.laps ?? null;
     this.corners = (track.corners ?? []).map((c) => ({ ...c }));
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -98,7 +111,9 @@ export class TracksComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    if (this.saving()) return;
     this.error.set(null);
+    this.saving.set(true);
     try {
       const payload = {
         name: this.name.trim(),
@@ -114,7 +129,7 @@ export class TracksComponent implements OnInit {
           .sort((a, b) => a.order - b.order),
       };
       if (!payload.name || !payload.country) {
-        throw new Error('Name and country are required.');
+        throw new Error(this.i18n.t('common.saveFailed'));
       }
       if (this.editingId) {
         await this.tracksService.update(this.editingId, payload);
@@ -122,19 +137,31 @@ export class TracksComponent implements OnInit {
         await this.tracksService.create(payload);
       }
       this.closeForm();
+      this.success.set(this.i18n.t('common.saved'));
       await this.reload();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Save failed.');
+      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
+    } finally {
+      this.saving.set(false);
     }
   }
 
   async remove(track: Track): Promise<void> {
-    if (!confirm(`Delete track "${track.name}"?`)) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('common.confirmDeleteTitle'),
+      message: this.i18n.t('common.confirmDeleteMessage', { name: track.name }),
+      confirmLabel: this.i18n.t('tracks.deleteBtn'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    this.error.set(null);
     try {
       await this.tracksService.remove(track.id);
+      this.success.set(this.i18n.t('common.deleted'));
       await this.reload();
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Delete failed.');
+    } catch {
+      this.error.set(this.i18n.t('common.deleteFailed'));
     }
   }
 }

@@ -11,10 +11,12 @@
   --heat-panel: 255 253 247;
   --heat-steel: 235 225 203;
   --heat-ink: 26 34 48;
-  --heat-muted: 92 102 120;
+  /* Darker muted for ≥4.5:1 on cream/steel. */
+  --heat-muted: 78 88 106;
   --heat-red: 225 34 28;
   --heat-red-hot: 255 59 48;
-  --heat-yellow: 201 133 0;
+  /* Darker amber for ≥4.5:1 body text on cream/steel. */
+  --heat-yellow: 140 82 0;
   --heat-orange: 227 106 18;
   --heat-navy: 28 59 92;
   --heat-border: 28 59 92;
@@ -22,9 +24,10 @@
   --heat-shadow: 0 0 0 1px rgba(28, 59, 92, 0.12), 0 14px 36px rgba(40, 28, 8, 0.12);
   --heat-check-a: #e7dcc4;
   --heat-check-b: #d9cdb3;
-  --heat-speed: rgba(201, 133, 0, 0.12);
+  --heat-speed: rgba(140, 82, 0, 0.12);
   --heat-halftone: rgba(28, 59, 92, 0.08);
   --heat-paper-shine: rgba(255, 255, 255, 0.55);
+  --heat-focus: 140 82 0;
 }
 
 [data-theme='dark'] {
@@ -33,7 +36,8 @@
   --heat-panel: 24 38 51;
   --heat-steel: 30 47 61;
   --heat-ink: 244 236 218;
-  --heat-muted: 154 171 188;
+  /* Slightly lighter muted for secondary text on asphalt. */
+  --heat-muted: 176 190 204;
   --heat-red: 225 34 28;
   --heat-red-hot: 255 59 48;
   --heat-yellow: 245 197 24;
@@ -47,6 +51,7 @@
   --heat-speed: rgba(245, 197, 24, 0.08);
   --heat-halftone: rgba(244, 236, 218, 0.05);
   --heat-paper-shine: rgba(255, 255, 255, 0.03);
+  --heat-focus: 245 197 24;
 }
 
 html,
@@ -85,6 +90,16 @@ app-root {
   z-index: 1;
 }
 
+/* Stronger keyboard focus without fighting mouse clicks. */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--heat-focus));
+  outline-offset: 2px;
+}
+
 @layer components {
   .heat-panel {
     @apply min-w-0 max-w-full rounded-sm border border-heat-border bg-heat-panel shadow-dash;
@@ -116,7 +131,11 @@ app-root {
   }
 
   .heat-input {
-    @apply w-full rounded-sm border border-heat-border bg-heat-steel px-3 py-2 text-heat-ink outline-none transition focus:border-heat-yellow focus:ring-1 focus:ring-heat-yellow/40;
+    @apply w-full rounded-sm border border-heat-border bg-heat-steel px-3 py-2 text-heat-ink transition focus:border-heat-yellow focus:ring-2 focus:ring-heat-yellow/55;
+  }
+
+  .heat-input:focus-visible {
+    outline: none;
   }
 
   .heat-label {
@@ -127,6 +146,11 @@ app-root {
     @apply inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2 font-display text-base uppercase tracking-widest transition disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-lg;
   }
 
+  .heat-btn:focus-visible {
+    outline: 2px solid rgb(var(--heat-focus));
+    outline-offset: 2px;
+  }
+
   .heat-btn-primary {
     @apply heat-btn bg-heat-red text-white hover:bg-heat-red-hot;
   }
@@ -135,12 +159,17 @@ app-root {
     @apply heat-btn border border-heat-yellow/55 bg-transparent text-heat-yellow hover:bg-heat-yellow/10;
   }
 
+  /* Destructive outline — same weight as secondary, never solid primary red. */
+  .heat-btn-danger {
+    @apply heat-btn border border-heat-red/70 bg-transparent text-heat-red hover:bg-heat-red/10;
+  }
+
   .heat-btn-ghost {
     @apply heat-btn text-heat-muted hover:text-heat-ink;
   }
 
   .heat-chip {
-    @apply rounded-sm border border-heat-border bg-heat-steel/80 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-heat-muted transition hover:text-heat-ink sm:px-2.5 sm:text-xs sm:tracking-[0.16em];
+    @apply rounded-sm border border-heat-border bg-heat-steel/80 px-2 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-heat-muted transition hover:text-heat-ink sm:px-2.5 sm:tracking-[0.16em];
   }
 
   .heat-title {

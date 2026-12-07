@@ -38,6 +38,7 @@ import { formatDriverName } from '../../core/utils/driver-display';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { countryLabel } from '../../core/data/countries';
 import { resolveCornerOrder } from '../../core/data/shared/badge-evaluator';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 
 export type WizardStep = 1 | 2 | 3;
 
@@ -105,6 +106,7 @@ export class LogRaceComponent implements OnInit {
   private readonly racesService = inject(RacesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   readonly stepLabels: Array<{ step: WizardStep; key: string }> = [
     { step: 1, key: 'logRace.step1' },
@@ -977,7 +979,14 @@ export class LogRaceComponent implements OnInit {
           await this.championshipsService.listPlannedRaces(championship.id)
         ).length;
         if (remaining === 0 && championship.isActive) {
-          if (confirm(this.i18n.t('logRace.askFinalize'))) {
+          const confirmed = await this.confirmDialog.confirm({
+            title: this.i18n.t('championships.confirmFinalizeTitle'),
+            message: this.i18n.t('logRace.askFinalize', { name: championship.name }),
+            confirmLabel: this.i18n.t('logRace.finalizeConfirm'),
+            cancelLabel: this.i18n.t('common.cancel'),
+            danger: false,
+          });
+          if (confirmed) {
             await this.championshipsService.finalizeChampionship(championship.id);
           }
         }

@@ -7,6 +7,7 @@ import {
 } from '../../core/models/domain.models';
 import { BadgesService } from '../../core/services/badges.service';
 import { DriversService } from '../../core/services/drivers.service';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
 
@@ -19,6 +20,7 @@ import { formatDriverName } from '../../core/utils/driver-display';
 export class BadgesComponent implements OnInit {
   private readonly badgesService = inject(BadgesService);
   private readonly driversService = inject(DriversService);
+  private readonly i18n = inject(I18nService);
 
   readonly definitions = signal<BadgeDefinition[]>([]);
   readonly awards = signal<BadgeAward[]>([]);
@@ -27,6 +29,12 @@ export class BadgesComponent implements OnInit {
   readonly loading = signal(true);
 
   async ngOnInit(): Promise<void> {
+    await this.reload();
+  }
+
+  async reload(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
     try {
       const [definitions, awards, drivers] = await Promise.all([
         this.badgesService.listDefinitions(),
@@ -38,10 +46,8 @@ export class BadgesComponent implements OnInit {
         [...awards].sort((a, b) => b.awardedAt.localeCompare(a.awardedAt))
       );
       this.drivers.set(drivers);
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load badges.'
-      );
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }

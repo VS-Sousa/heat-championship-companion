@@ -1,10 +1,10 @@
 <div class="min-h-screen w-full min-w-0 overflow-x-clip bg-heat-bg bg-speed-lines">
   <header
-    class="border-b bg-heat-surface/95 backdrop-blur"
+    class="relative z-[70] border-b bg-heat-surface/95 backdrop-blur"
     style="border-color: var(--heat-border)"
   >
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-3 sm:gap-4 sm:px-4">
-      <a routerLink="/dashboard" class="group flex min-w-0 items-center gap-2 sm:gap-3">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-4">
+      <a routerLink="/dashboard" class="group flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
         <span
           class="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-heat-red font-display text-xl text-white sm:h-10 sm:w-10 sm:text-2xl"
         >
@@ -14,148 +14,78 @@
           <p class="font-display text-xl leading-none tracking-[0.14em] text-heat-red sm:text-2xl sm:tracking-[0.18em]">
             {{ 'brand.name' | t }}
           </p>
-          <p class="hidden text-[11px] uppercase tracking-[0.28em] text-heat-yellow sm:block">
+          <p class="hidden text-xs uppercase tracking-[0.28em] text-heat-yellow xl:block">
             {{ 'brand.tagline' | t }}
           </p>
         </div>
       </a>
 
-      <nav class="hidden items-center gap-1 md:flex">
-        @for (link of visibleLinks(); track link.path) {
-          <a
-            [routerLink]="link.path"
-            routerLinkActive="bg-heat-yellow/15 text-heat-yellow"
-            class="rounded-sm p-2.5 text-heat-muted transition hover:text-heat-ink"
-            [attr.title]="link.labelKey | t"
-            [attr.aria-label]="link.labelKey | t"
-          >
-            <svg
-              class="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+      <nav
+        class="relative hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex"
+        aria-label="Main"
+      >
+        @for (group of visibleGroups(); track group.id) {
+          <div class="relative">
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center gap-2 rounded-sm px-2.5 text-heat-muted transition hover:text-heat-ink"
+              [ngClass]="{
+                'bg-heat-yellow/15 text-heat-yellow':
+                  openNavId === group.id || groupHasActive(group)
+              }"
+              [attr.aria-expanded]="openNavId === group.id"
+              aria-haspopup="menu"
+              [attr.aria-label]="group.labelKey | t"
+              (click)="toggleNav($event, group.id)"
             >
-              @switch (link.icon) {
-                @case ('dashboard') {
-                  <rect x="3" y="3" width="7" height="9" />
-                  <rect x="14" y="3" width="7" height="5" />
-                  <rect x="14" y="12" width="7" height="9" />
-                  <rect x="3" y="16" width="7" height="5" />
+              <app-nav-icon [name]="group.icon"></app-nav-icon>
+              <span class="text-xs uppercase tracking-[0.14em]">{{ group.labelKey | t }}</span>
+              <svg
+                class="h-3.5 w-3.5 opacity-70"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+
+            @if (openNavId === group.id) {
+              <div
+                class="heat-panel absolute left-1/2 top-full z-[80] mt-2 w-64 -translate-x-1/2 p-2 shadow-xl"
+                role="menu"
+                (click)="$event.stopPropagation()"
+              >
+                @for (link of group.links; track link.path) {
+                  <a
+                    [routerLink]="link.path"
+                    role="menuitem"
+                    class="flex min-h-11 items-center gap-3 rounded-sm px-2 py-1.5 text-heat-muted transition hover:bg-heat-yellow/10 hover:text-heat-ink"
+                    [ngClass]="{
+                      'bg-heat-yellow/15 text-heat-yellow': isLinkActive(link.path)
+                    }"
+                    (click)="closeNavMenus()"
+                  >
+                    <app-nav-icon [name]="link.icon"></app-nav-icon>
+                    <span class="text-sm uppercase tracking-[0.12em]">{{
+                      link.labelKey | t
+                    }}</span>
+                  </a>
                 }
-                @case ('championships') {
-                  <path d="M8 21h8" />
-                  <path d="M12 17v4" />
-                  <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
-                  <path d="M17 6h2a2 2 0 0 1 0 4h-2" />
-                  <path d="M7 6H5a2 2 0 0 0 0 4h2" />
-                }
-                @case ('drivers') {
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-                }
-                @case ('cars') {
-                  <path d="M3 14h18" />
-                  <path d="M5 14l1.5-5a2 2 0 0 1 1.9-1.4h7.2a2 2 0 0 1 1.9 1.4L19 14" />
-                  <circle cx="7.5" cy="16.5" r="1.5" />
-                  <circle cx="16.5" cy="16.5" r="1.5" />
-                  <path d="M7 9h10" />
-                }
-                @case ('tracks') {
-                  <path d="M4 15c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
-                  <path d="M4 19c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
-                  <path d="M14 4l6 3-6 3V4Z" />
-                  <path d="M14 4v11" />
-                }
-                @case ('associations') {
-                  <circle cx="8" cy="9" r="3" />
-                  <circle cx="17" cy="10" r="2.5" />
-                  <path d="M2 20c.8-3.5 3-5 6-5s5.2 1.5 6 5" />
-                  <path d="M15 15.5c2.5-.3 4.7.9 5.5 4.5" />
-                }
-                @case ('scoring') {
-                  <path d="M5 4h14v16H5z" />
-                  <path d="M9 9h6" />
-                  <path d="M9 13h6" />
-                  <path d="M9 17h3" />
-                }
-                @case ('garage') {
-                  <path d="M3 10l9-6 9 6v10H3V10Z" />
-                  <path d="M8 20v-6h8v6" />
-                  <path d="M8 17h8" />
-                }
-                @case ('badges') {
-                  <circle cx="12" cy="9" r="5" />
-                  <path d="M9 13.5L7 21l5-3 5 3-2-7.5" />
-                }
-                @case ('logRace') {
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                }
-              }
-            </svg>
-          </a>
+              </div>
+            }
+          </div>
         }
       </nav>
 
-      <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        <app-prefs-bar />
-        @if (session.isPreview()) {
-          <span
-            class="hidden rounded-sm bg-heat-yellow/20 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-heat-yellow sm:inline"
-          >
-            {{ 'preview.badge' | t }}
-          </span>
-          <button
-            type="button"
-            class="heat-chip hidden sm:inline-flex"
-            (click)="resetDemo()"
-          >
-            {{ 'preview.reset' | t }}
-          </button>
-        }
-        @if (session.isLocal()) {
-          <span
-            class="hidden rounded-sm bg-heat-yellow/20 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-heat-yellow sm:inline"
-          >
-            {{ 'connect.backendLocal' | t }}
-          </span>
-        }
-        <div class="hidden text-right md:block">
-          <p class="font-mono text-xs uppercase tracking-widest text-heat-yellow">
-            {{ roleLabel() }}
-          </p>
-          <p class="text-sm text-heat-ink">{{ displayName() }}</p>
-        </div>
+      <div class="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
         <button
           type="button"
-          class="heat-btn-ghost p-2"
-          (click)="disconnect()"
-          [attr.title]="'nav.disconnect' | t"
-          [attr.aria-label]="'nav.disconnect' | t"
-        >
-          <svg
-            class="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <path d="M16 17l5-5-5-5" />
-            <path d="M21 12H9" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          class="heat-btn-secondary p-2 md:hidden"
-          (click)="menuOpen = !menuOpen"
+          class="heat-btn-secondary inline-flex min-h-11 min-w-11 items-center justify-center p-2 md:hidden"
+          (click)="menuOpen = !menuOpen; accountOpen = false; openNavId = null"
           [attr.aria-expanded]="menuOpen"
           [attr.title]="'nav.menu' | t"
           [attr.aria-label]="'nav.menu' | t"
@@ -174,92 +104,103 @@
             <path d="M4 17h16" />
           </svg>
         </button>
+
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-2 rounded-sm border border-heat-border bg-heat-steel/60 px-2 py-1.5 text-heat-ink transition hover:border-heat-yellow/50"
+          [ngClass]="{ 'border-heat-yellow/55 bg-heat-yellow/10': accountOpen }"
+          [attr.aria-expanded]="accountOpen"
+          aria-haspopup="dialog"
+          [attr.title]="'nav.account' | t"
+          [attr.aria-label]="'nav.account' | t"
+          (click)="toggleAccount($event)"
+        >
+          <span
+            class="flex h-8 w-8 items-center justify-center rounded-sm bg-heat-navy font-mono text-xs uppercase tracking-wider text-white"
+          >
+            {{ initials() }}
+          </span>
+          <span class="hidden min-w-0 text-left sm:block">
+            <span class="block font-mono text-xs uppercase tracking-widest text-heat-yellow">
+              {{ roleLabel() }}
+            </span>
+            <span class="block max-w-[7rem] truncate text-sm leading-tight">{{
+              displayName()
+            }}</span>
+          </span>
+        </button>
+
+        @if (accountOpen) {
+          <div
+            class="heat-panel absolute right-0 top-full z-[80] mt-2 hidden w-72 space-y-3 p-4 shadow-xl md:block"
+            role="dialog"
+            [attr.aria-label]="'nav.account' | t"
+            (click)="$event.stopPropagation()"
+          >
+            <ng-container *ngTemplateOutlet="accountBody" />
+          </div>
+        }
       </div>
     </div>
 
+    @if (accountOpen) {
+      <div
+        class="border-t px-3 py-3 md:hidden"
+        style="border-color: var(--heat-border)"
+        role="dialog"
+        [attr.aria-label]="'nav.account' | t"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="heat-panel w-full space-y-3 p-4">
+          <ng-container *ngTemplateOutlet="accountBody" />
+        </div>
+      </div>
+    }
+
     <div
-      class="border-t px-4 py-2 md:hidden"
+      class="border-t px-3 py-3 md:hidden"
       style="border-color: var(--heat-border)"
       [ngClass]="{ hidden: !menuOpen }"
     >
-      <div class="flex flex-col gap-1">
-        @for (link of visibleLinks(); track link.path) {
-          <a
-            [routerLink]="link.path"
-            routerLinkActive="text-heat-yellow"
-            class="flex items-center gap-3 rounded-sm px-2 py-2 text-heat-muted"
-            (click)="menuOpen = false"
-          >
-            <svg
-              class="h-5 w-5 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+      <div class="flex flex-col gap-4">
+        @for (group of visibleGroups(); track group.id) {
+          <section class="overflow-hidden rounded-sm border border-heat-border bg-heat-panel">
+            <header
+              class="flex items-center gap-2.5 border-b border-heat-border bg-heat-steel/80 px-3 py-2.5"
             >
-              @switch (link.icon) {
-                @case ('dashboard') {
-                  <rect x="3" y="3" width="7" height="9" />
-                  <rect x="14" y="3" width="7" height="5" />
-                  <rect x="14" y="12" width="7" height="9" />
-                  <rect x="3" y="16" width="7" height="5" />
-                }
-                @case ('championships') {
-                  <path d="M8 21h8" />
-                  <path d="M12 17v4" />
-                  <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
-                  <path d="M17 6h2a2 2 0 0 1 0 4h-2" />
-                  <path d="M7 6H5a2 2 0 0 0 0 4h2" />
-                }
-                @case ('drivers') {
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-                }
-                @case ('cars') {
-                  <path d="M3 14h18" />
-                  <path d="M5 14l1.5-5a2 2 0 0 1 1.9-1.4h7.2a2 2 0 0 1 1.9 1.4L19 14" />
-                  <circle cx="7.5" cy="16.5" r="1.5" />
-                  <circle cx="16.5" cy="16.5" r="1.5" />
-                  <path d="M7 9h10" />
-                }
-                @case ('tracks') {
-                  <path d="M4 15c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
-                  <path d="M4 19c2-1 4-1 6 0s4 1 6 0 4-1 6 0" />
-                  <path d="M14 4l6 3-6 3V4Z" />
-                  <path d="M14 4v11" />
-                }
-                @case ('associations') {
-                  <circle cx="8" cy="9" r="3" />
-                  <circle cx="17" cy="10" r="2.5" />
-                  <path d="M2 20c.8-3.5 3-5 6-5s5.2 1.5 6 5" />
-                  <path d="M15 15.5c2.5-.3 4.7.9 5.5 4.5" />
-                }
-                @case ('scoring') {
-                  <path d="M5 4h14v16H5z" />
-                  <path d="M9 9h6" />
-                  <path d="M9 13h6" />
-                  <path d="M9 17h3" />
-                }
-                @case ('garage') {
-                  <path d="M3 10l9-6 9 6v10H3V10Z" />
-                  <path d="M8 20v-6h8v6" />
-                  <path d="M8 17h8" />
-                }
-                @case ('badges') {
-                  <circle cx="12" cy="9" r="5" />
-                  <path d="M9 13.5L7 21l5-3 5 3-2-7.5" />
-                }
-                @case ('logRace') {
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                }
+              <span
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-heat-yellow/50 bg-heat-yellow/15 text-heat-yellow"
+              >
+                <app-nav-icon [name]="group.icon"></app-nav-icon>
+              </span>
+              <p class="font-display text-lg leading-none tracking-[0.12em] text-heat-ink">
+                {{ group.labelKey | t }}
+              </p>
+            </header>
+            <ul class="divide-y divide-heat-border/60" role="list">
+              @for (link of group.links; track link.path) {
+                <li>
+                  <a
+                    [routerLink]="link.path"
+                    routerLinkActive="bg-heat-yellow/15 text-heat-yellow"
+                    [routerLinkActiveOptions]="{ exact: link.path === '/dashboard' }"
+                    ariaCurrentWhenActive="page"
+                    class="flex min-h-12 items-center gap-3 px-3 py-2.5 pl-4 text-heat-ink transition hover:bg-heat-yellow/10"
+                    (click)="menuOpen = false"
+                  >
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-heat-border bg-heat-steel/70 text-heat-muted"
+                    >
+                      <app-nav-icon [name]="link.icon"></app-nav-icon>
+                    </span>
+                    <span class="text-sm uppercase tracking-[0.14em]">{{
+                      link.labelKey | t
+                    }}</span>
+                  </a>
+                </li>
               }
-            </svg>
-            <span class="uppercase tracking-[0.16em]">{{ link.labelKey | t }}</span>
-          </a>
+            </ul>
+          </section>
         }
       </div>
     </div>
@@ -269,3 +210,63 @@
     <router-outlet />
   </main>
 </div>
+
+<ng-template #accountBody>
+  <div>
+    <p class="font-mono text-xs uppercase tracking-widest text-heat-yellow">
+      {{ roleLabel() }}
+    </p>
+    <p class="font-display text-xl tracking-wider text-heat-ink">{{ displayName() }}</p>
+    @if (session.isPreview()) {
+      <p class="mt-1 font-mono text-xs uppercase tracking-widest text-heat-yellow">
+        {{ 'preview.badge' | t }}
+      </p>
+    }
+    @if (session.isLocal()) {
+      <p class="mt-1 font-mono text-xs uppercase tracking-widest text-heat-yellow">
+        {{ 'connect.backendLocal' | t }}
+      </p>
+    }
+  </div>
+
+  <div class="space-y-2 border-t border-heat-border pt-3">
+    <p class="text-xs uppercase tracking-[0.18em] text-heat-muted">
+      {{ 'nav.preferences' | t }}
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="heat-chip"
+        (click)="i18n.toggle()"
+        [attr.aria-label]="'lang.toggle' | t"
+      >
+        {{ i18n.lang() === 'pt-BR' ? 'EN' : 'PT' }}
+      </button>
+      <button
+        type="button"
+        class="heat-chip"
+        (click)="theme.toggle()"
+        [attr.aria-label]="'theme.toggle' | t"
+      >
+        {{ theme.mode() === 'dark' ? ('theme.light' | t) : ('theme.dark' | t) }}
+      </button>
+    </div>
+  </div>
+
+  @if (session.isPreview()) {
+    <div class="space-y-2 border-t border-heat-border pt-3">
+      <p class="text-xs uppercase tracking-[0.18em] text-heat-muted">
+        {{ 'preview.badge' | t }}
+      </p>
+      <button type="button" class="heat-btn-secondary w-full text-sm" (click)="resetDemo()">
+        {{ 'preview.reset' | t }}
+      </button>
+    </div>
+  }
+
+  <div class="border-t border-heat-border pt-3">
+    <button type="button" class="heat-btn-danger w-full text-sm" (click)="disconnect()">
+      {{ 'nav.disconnect' | t }}
+    </button>
+  </div>
+</ng-template>

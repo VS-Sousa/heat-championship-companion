@@ -5,6 +5,7 @@ import { Car, Driver } from '../../core/models/domain.models';
 import { CarsService } from '../../core/services/cars.service';
 import { DriversService } from '../../core/services/drivers.service';
 import { SessionService } from '../../core/services/session.service';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
 import {
@@ -12,6 +13,9 @@ import {
   DriverKindFilterComponent,
 } from '../../shared/components/driver-kind-filter/driver-kind-filter.component';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
 
 @Component({
   selector: 'app-drivers',
@@ -22,6 +26,8 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
     RouterLink,
     DriverKindFilterComponent,
     SearchableSelectComponent,
+    EmptyStateComponent,
+    DialogEscDirective,
   ],
   templateUrl: './drivers.component.html',
   styleUrl: './drivers.component.css',
@@ -29,12 +35,16 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
 export class DriversComponent implements OnInit {
   private readonly driversService = inject(DriversService);
   private readonly carsService = inject(CarsService);
+  private readonly i18n = inject(I18nService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly session = inject(SessionService);
 
   readonly drivers = signal<Driver[]>([]);
   readonly cars = signal<Car[]>([]);
   readonly error = signal<string | null>(null);
+  readonly success = signal<string | null>(null);
   readonly loading = signal(true);
+  readonly saving = signal(false);
   readonly formOpen = signal(false);
   readonly listFilter = signal<DriverKindFilter>('human');
 
@@ -73,10 +83,8 @@ export class DriversComponent implements OnInit {
       ]);
       this.drivers.set(drivers);
       this.cars.set(cars);
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load drivers.'
-      );
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -103,6 +111,7 @@ export class DriversComponent implements OnInit {
 
   startCreate(): void {
     this.resetForm();
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -113,6 +122,7 @@ export class DriversComponent implements OnInit {
     this.isLegend = driver.isLegend;
     this.fixedCarId = driver.fixedCarId ?? '';
     this.favoriteCarId = driver.favoriteCarId ?? '';
+    this.success.set(null);
     this.formOpen.set(true);
   }
 
@@ -122,11 +132,15 @@ export class DriversComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    if (this.saving()) return;
     this.error.set(null);
+    this.saving.set(true);
     try {
-      if (!this.name.trim()) throw new Error('Driver name is required.');
+      if (!this.name.trim()) {
+        throw new Error(this.i18n.t('championships.errorNameRequired'));
+      }
       if (this.isLegend && !this.fixedCarId) {
-        throw new Error('Legend drivers require a fixed car.');
+        throw new Error(this.i18n.t('championships.errorLegendCar'));
       }
 
       const favoriteCarId =
@@ -148,19 +162,32 @@ export class DriversComponent implements OnInit {
         await this.driversService.create(payload);
       }
       this.closeForm();
+      this.success.set(this.i18n.t('common.saved'));
       await this.reload();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Save failed.');
+      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
+    } finally {
+      this.saving.set(false);
     }
   }
 
   async remove(driver: Driver): Promise<void> {
-    if (!confirm(`Delete driver "${formatDriverName(driver)}"?`)) return;
+    const displayName = formatDriverName(driver);
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('common.confirmDeleteTitle'),
+      message: this.i18n.t('common.confirmDeleteMessage', { name: displayName }),
+      confirmLabel: this.i18n.t('drivers.deleteBtn'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    this.error.set(null);
     try {
       await this.driversService.remove(driver.id);
+      this.success.set(this.i18n.t('common.deleted'));
       await this.reload();
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Delete failed.');
+    } catch {
+      this.error.set(this.i18n.t('common.deleteFailed'));
     }
   }
 }

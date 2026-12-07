@@ -33,6 +33,7 @@
             : 'text-heat-muted'
         "
         [style.border-color]="backend === 'supabase' ? undefined : 'var(--heat-border)'"
+        [disabled]="loading()"
         (click)="selectBackend('supabase')"
       >
         {{ 'connect.backendSupabase' | t }}
@@ -46,6 +47,7 @@
             : 'text-heat-muted'
         "
         [style.border-color]="backend === 'local' ? undefined : 'var(--heat-border)'"
+        [disabled]="loading()"
         (click)="selectBackend('local')"
       >
         {{ 'connect.backendLocal' | t }}
@@ -62,6 +64,7 @@
             : 'text-heat-muted'
         "
         [style.border-color]="mode === 'guest' ? undefined : 'var(--heat-border)'"
+        [disabled]="loading()"
         (click)="mode = 'guest'"
       >
         {{ 'connect.guest' | t }}
@@ -75,6 +78,7 @@
             : 'text-heat-muted'
         "
         [style.border-color]="mode === 'host' ? undefined : 'var(--heat-border)'"
+        [disabled]="loading()"
         (click)="mode = 'host'"
       >
         {{ 'connect.host' | t }}
@@ -107,7 +111,7 @@
             placeholder="sb_publishable_..."
             autocomplete="off"
           />
-          <p class="mt-1 text-[11px] leading-snug text-heat-muted">
+          <p class="mt-1 text-xs leading-snug text-heat-muted">
             {{ 'connect.publishableHint' | t }}
           </p>
         </div>
@@ -147,7 +151,7 @@
             placeholder="http://localhost:3000"
             autocomplete="off"
           />
-          <p class="mt-1 text-[11px] leading-snug text-heat-muted">
+          <p class="mt-1 text-xs leading-snug text-heat-muted">
             {{ 'connect.localHint' | t }}
           </p>
         </div>
@@ -181,6 +185,7 @@
         <div
           class="rounded-sm border border-heat-red/50 bg-heat-red/10 px-3 py-2 text-sm text-heat-ink"
           role="alert"
+          aria-live="assertive"
         >
           {{ error() }}
         </div>

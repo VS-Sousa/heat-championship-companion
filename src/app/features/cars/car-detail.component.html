@@ -1,7 +1,18 @@
-<a routerLink="/cars" class="heat-btn-ghost mb-4 text-sm">← {{ 'nav.cars' | t }}</a>
+<a routerLink="/cars" class="heat-btn-ghost mb-4 text-sm">← {{ 'cars.back' | t }}</a>
 
 @if (error()) {
-  <div class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3">{{ error() }}</div>
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  </div>
 }
 
 @if (loading()) {

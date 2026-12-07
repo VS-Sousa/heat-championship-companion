@@ -30,6 +30,7 @@ import {
   SearchableSelectOption,
 } from '../../shared/components/searchable-select/searchable-select.component';
 import { formatDriverName } from '../../core/utils/driver-display';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 
 type StandingsView = 'table' | 'chart';
 type StandingsTab = 'drivers' | 'constructors';
@@ -85,6 +86,7 @@ export class ChampionshipDetailComponent implements OnInit {
   private readonly driversService = inject(DriversService);
   private readonly garageService = inject(GarageUpgradesService);
   private readonly i18n = inject(I18nService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly session = inject(SessionService);
 
   readonly championship = signal<Championship | null>(null);
@@ -108,6 +110,7 @@ export class ChampionshipDetailComponent implements OnInit {
   readonly tracks = signal<Track[]>([]);
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
+  readonly finalizing = signal(false);
 
   readonly standingsTab = signal<StandingsTab>('drivers');
   readonly standingsView = signal<StandingsView>('table');
@@ -401,7 +404,15 @@ export class ChampionshipDetailComponent implements OnInit {
   async deleteEntry(entry: ChampionshipEntry): Promise<void> {
     const c = this.championship();
     if (!c || !this.canEditEntries()) return;
-    if (!confirm(this.i18n.t('championships.confirmRemoveEntry'))) return;
+    const entryLabel = `#${entry.number} ${entry.abbreviation} · ${this.driverName(entry.driverId)}`;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('common.confirmDeleteTitle'),
+      message: this.i18n.t('common.confirmDeleteMessage', { name: entryLabel }),
+      confirmLabel: this.i18n.t('championships.deleteBtn'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
     this.entryError.set(null);
     try {
       await this.championshipsService.removeEntry(c.id, entry.id);
@@ -533,11 +544,16 @@ export class ChampionshipDetailComponent implements OnInit {
       this.progression.set(progression);
       this.hall.set(hall);
       this.tracks.set(tracks);
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Failed to load.');
+    } catch {
+      this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async reload(): Promise<void> {
+    const id = this.championship()?.id ?? this.route.snapshot.paramMap.get('id');
+    if (id) await this.load(id);
   }
 
   async openRaceResults(race: Race): Promise<void> {
@@ -578,7 +594,16 @@ export class ChampionshipDetailComponent implements OnInit {
   }
 
   async cancelRace(race: Race): Promise<void> {
-    if (!confirm('Cancel this race?')) return;
+    const roundLabel = `${this.i18n.t('championships.round')} ${race.roundNumber} · ${this.trackName(race.trackId)}`;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('championships.cancelRace'),
+      message: this.i18n.t('common.confirmDeleteMessage', { name: roundLabel }),
+      confirmLabel: this.i18n.t('championships.cancelRace'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    this.error.set(null);
     try {
       await this.racesService.cancelRace(race.id);
       const id = this.championship()?.id;
@@ -590,12 +615,24 @@ export class ChampionshipDetailComponent implements OnInit {
 
   async finalize(): Promise<void> {
     const c = this.championship();
-    if (!c || !confirm(`Finalize "${c.name}"?`)) return;
+    if (!c || this.finalizing()) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('championships.confirmFinalizeTitle'),
+      message: this.i18n.t('championships.confirmFinalizeMessage', { name: c.name }),
+      confirmLabel: this.i18n.t('logRace.finalizeConfirm'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: false,
+    });
+    if (!confirmed) return;
+    this.error.set(null);
+    this.finalizing.set(true);
     try {
       await this.championshipsService.finalizeChampionship(c.id);
       await this.load(c.id);
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Finalize failed.');
+    } finally {
+      this.finalizing.set(false);
     }
   }
 

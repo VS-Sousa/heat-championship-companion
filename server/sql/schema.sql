@@ -74,12 +74,6 @@ insert into scoring_systems (
 select 'Heat Official', array[9,6,4,3,2,1], 0, 0, 0, true
 where not exists (select 1 from scoring_systems where name = 'Heat Official');
 
-insert into scoring_systems (
-  name, points, bonus_fastest_lap, bonus_pole, bonus_driver_of_day, is_builtin
-)
-select 'F1 Style', array[25,18,15,12,10,8,6,4,2,1], 1, 0, 0, true
-where not exists (select 1 from scoring_systems where name = 'F1 Style');
-
 create table if not exists garage_upgrades (
   id uuid primary key default gen_random_uuid(),
   name text not null,

@@ -11,8 +11,17 @@
 </div>
 
 @if (error()) {
-  <div class="mb-6 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3" role="alert">
-    {{ error() }}
+  <div
+    class="mb-6 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
   </div>
 }
 
@@ -38,9 +47,19 @@
       </div>
 
       @if (!unfinishedChampionships().length) {
-        <p class="text-heat-muted">{{ 'dashboard.noChampionship' | t }}</p>
+        <app-empty-state
+          messageKey="dashboard.noChampionshipHint"
+          actionKey="dashboard.createChampionship"
+          actionLink="/championships/new"
+          [showAction]="session.isHost()"
+        />
       } @else if (!standings().length) {
-        <p class="text-heat-muted">{{ 'dashboard.noResults' | t }}</p>
+        <app-empty-state
+          messageKey="dashboard.noResultsHint"
+          actionKey="dashboard.logRace"
+          actionLink="/log-race"
+          [showAction]="session.isHost()"
+        />
       } @else {
         <ul class="space-y-2 sm:hidden">
           @for (row of standings(); track row.driverId; let i = $index) {
@@ -58,7 +77,7 @@
                     {{ formatDriverName(row) }}
                   </a>
                   @if (showTitleFight() && row.inTitleFight) {
-                    <span class="text-[10px] uppercase tracking-widest text-heat-yellow">
+                    <span class="text-xs uppercase tracking-widest text-heat-yellow">
                       {{ 'standings.titleFight' | t }}
                     </span>
                   }
@@ -102,7 +121,7 @@
                     </a>
                     @if (showTitleFight() && row.inTitleFight) {
                       <span
-                        class="ml-2 text-[10px] uppercase tracking-widest text-heat-yellow"
+                        class="ml-2 text-xs uppercase tracking-widest text-heat-yellow"
                       >
                         {{ 'standings.titleFight' | t }}
                       </span>

@@ -193,6 +193,7 @@ export class ChampionshipFormComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    if (this.saving()) return;
     this.error.set(null);
     try {
       const name = this.name().trim();

@@ -11,7 +11,13 @@
 </div>
 
 @if (error()) {
-  <div class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3">{{ error() }}</div>
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    {{ error() }}
+  </div>
 }
 
 <section class="heat-panel p-4 sm:p-5">
@@ -134,7 +140,7 @@
                 </button>
                 <button
                   type="button"
-                  class="heat-btn-ghost text-sm text-heat-red"
+                  class="heat-btn-danger text-sm"
                   (click)="removeRound(i)"
                   [disabled]="calendar().length <= 1"
                 >
@@ -159,13 +165,13 @@
         </label>
       </div>
 
-      <div class="flex gap-2">
-        <button type="submit" class="heat-btn-primary" [disabled]="saving()">
-          {{ 'championships.save' | t }}
-        </button>
-        <a routerLink="/championships" class="heat-btn-secondary">
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <a routerLink="/championships" class="heat-btn-secondary text-center">
           {{ 'common.cancel' | t }}
         </a>
+        <button type="submit" class="heat-btn-primary" [disabled]="saving()">
+          {{ saving() ? ('common.saving' | t) : ('championships.save' | t) }}
+        </button>
       </div>
     </form>
   }

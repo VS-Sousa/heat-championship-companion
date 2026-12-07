@@ -6,7 +6,18 @@
 </div>
 
 @if (error()) {
-  <div class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3">{{ error() }}</div>
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  </div>
 }
 
 @if (loading()) {
@@ -22,7 +33,7 @@
             <span class="font-mono text-sm text-heat-yellow">×{{ awardCount(def.id) }}</span>
           </div>
           <p class="mt-1 text-sm text-heat-muted">{{ def.description }}</p>
-          <p class="mt-2 font-mono text-[10px] uppercase tracking-widest text-heat-muted">
+          <p class="mt-2 font-mono text-xs uppercase tracking-widest text-heat-muted">
             {{ def.metric }}
           </p>
         </article>

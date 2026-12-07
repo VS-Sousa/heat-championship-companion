@@ -11,7 +11,28 @@
 </div>
 
 @if (error()) {
-  <div class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3">{{ error() }}</div>
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (success()) {
+  <div
+    class="mb-4 rounded-sm border border-heat-yellow/40 bg-heat-yellow/10 px-4 py-3 text-heat-yellow"
+    role="status"
+    aria-live="polite"
+  >
+    {{ success() }}
+  </div>
 }
 
 <section class="heat-panel p-4 sm:p-5">
@@ -28,7 +49,7 @@
               {{ system.name }}
               @if (system.isBuiltin) {
                 <span
-                  class="ml-2 rounded-sm bg-heat-yellow/20 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-heat-yellow"
+                  class="ml-2 rounded-sm bg-heat-yellow/20 px-2 py-0.5 font-mono text-xs uppercase tracking-widest text-heat-yellow"
                 >
                   {{ 'scoring.builtin' | t }}
                 </span>
@@ -49,7 +70,7 @@
               @if (!system.isBuiltin) {
                 <button
                   type="button"
-                  class="heat-btn-ghost text-sm text-heat-red"
+                  class="heat-btn-danger text-sm"
                   (click)="remove(system)"
                 >
                   {{ 'scoring.deleteBtn' | t }}
@@ -59,7 +80,12 @@
           }
         </div>
       } @empty {
-        <p class="text-heat-muted">{{ 'scoring.empty' | t }}</p>
+        <app-empty-state
+          messageKey="scoring.empty"
+          actionKey="scoring.add"
+          [showAction]="session.isHost()"
+          (action)="startCreate()"
+        />
       }
     </div>
   }
@@ -70,6 +96,8 @@
     class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-4"
     role="dialog"
     aria-modal="true"
+    appDialogEsc
+    (appDialogEsc)="closeForm()"
     (click)="closeForm()"
   >
     <div
@@ -136,10 +164,12 @@
             />
           </div>
         </div>
-        <div class="flex gap-2">
-          <button type="submit" class="heat-btn-primary">{{ 'scoring.save' | t }}</button>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" class="heat-btn-secondary" (click)="closeForm()">
-            {{ 'common.close' | t }}
+            {{ 'common.cancel' | t }}
+          </button>
+          <button type="submit" class="heat-btn-primary" [disabled]="saving()">
+            {{ saving() ? ('common.saving' | t) : ('scoring.save' | t) }}
           </button>
         </div>
       </form>
