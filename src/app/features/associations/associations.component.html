@@ -45,15 +45,24 @@
           class="flex flex-col gap-3 border-b border-heat-border pb-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div class="min-w-0">
-            <p class="truncate font-display text-xl tracking-wider">
+            <a
+              [routerLink]="['/associations', association.id]"
+              class="block truncate font-display text-xl tracking-wider hover:text-heat-yellow"
+            >
               {{ association.name }}
-            </p>
+            </a>
             <p class="text-xs uppercase tracking-[0.16em] text-heat-muted">
               {{ memberCounts()[association.id] }} {{ 'associations.membersCount' | t }}
             </p>
           </div>
-          @if (session.isHost()) {
-            <div class="flex shrink-0 gap-2">
+          <div class="flex shrink-0 flex-wrap gap-2">
+            <a
+              [routerLink]="['/associations', association.id]"
+              class="heat-btn-secondary text-sm"
+            >
+              {{ 'common.details' | t }}
+            </a>
+            @if (session.isHost()) {
               <button type="button" class="heat-btn-ghost text-sm" (click)="startEdit(association)">
                 {{ 'associations.editBtn' | t }}
               </button>
@@ -64,8 +73,8 @@
               >
                 {{ 'associations.deleteBtn' | t }}
               </button>
-            </div>
-          }
+            }
+          </div>
         </div>
       } @empty {
         <app-empty-state
@@ -81,7 +90,7 @@
 
 @if (formOpen()) {
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-4"
+    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 p-4"
     role="dialog"
     aria-modal="true"
     appDialogEsc

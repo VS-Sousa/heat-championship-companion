@@ -124,6 +124,11 @@ export class ChampionshipFormComponent implements OnInit {
           this.error.set(this.i18n.t('championships.notFound'));
           return;
         }
+        if (!existing.isActive || existing.finishedAt) {
+          this.error.set(this.i18n.t('championships.errorFinalizedLocked'));
+          await this.router.navigate(['/championships', existing.id]);
+          return;
+        }
         this.existing = existing;
         this.name.set(existing.name);
         this.scoringSystemId.set(existing.scoringSystemId);
@@ -189,7 +194,6 @@ export class ChampionshipFormComponent implements OnInit {
     const index = this.raffleRoundIndex();
     if (index === null) return;
     this.setRoundTrack(index, trackId);
-    this.raffleRoundIndex.set(null);
   }
 
   async save(): Promise<void> {

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { DATA_PROVIDER } from '../data/data-provider.token';
 import {
+  AssociationCarUsageRow,
   BreakdownStatRow,
   CarStatRow,
   CompletePlannedRaceRequest,
@@ -46,6 +47,9 @@ export class RacesService {
     return this.provider.races.cancelRace(raceId);
   }
   savePreRace(request: SavePreRaceRequest): Promise<Race> { return this.provider.races.savePreRace(request); }
+  updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
+    return this.provider.races.updateRaceSetup(request);
+  }
   startLive(raceId: string): Promise<Race> { return this.provider.races.startLive(raceId); }
   saveTelemetry(request: SaveTelemetryRequest): Promise<Race> { return this.provider.races.saveTelemetry(request); }
   openPodium(raceId: string): Promise<Race> { return this.provider.races.openPodium(raceId); }
@@ -85,6 +89,16 @@ export class RacesService {
 
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.provider.races.getTrackDriverHistory(trackId);
+  }
+
+  listByAssociation(associationId: string): Promise<Race[]> {
+    return this.provider.races.listByAssociation(associationId);
+  }
+
+  getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]> {
+    return this.provider.races.getAssociationCarUsage(associationId);
   }
 
   getDriverHeadToHead(driverId: string): Promise<HeadToHeadRow[]> {

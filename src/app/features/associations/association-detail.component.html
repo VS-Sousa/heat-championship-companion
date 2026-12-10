@@ -1,0 +1,164 @@
+<a routerLink="/associations" class="heat-btn-ghost mb-4 text-sm">
+  ← {{ 'associations.back' | t }}
+</a>
+
+@if (error()) {
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <p class="text-heat-muted">{{ 'associations.loading' | t }}</p>
+} @else if (association()) {
+  <div class="mb-8">
+    <p class="heat-subtitle">{{ 'associations.eyebrow' | t }}</p>
+    <h1 class="heat-title break-words">{{ association()!.name }}</h1>
+    <p class="mt-1 text-xs uppercase tracking-[0.16em] text-heat-muted">
+      {{ members().length }} {{ 'associations.membersCount' | t }}
+    </p>
+  </div>
+
+  <section class="heat-panel mb-6 p-5">
+    <h2 class="mb-4 font-display text-2xl">{{ 'associations.members' | t }}</h2>
+    <ul class="space-y-2 text-sm">
+      @for (driver of members(); track driver.id) {
+        <li>
+          <a [routerLink]="['/drivers', driver.id]" class="hover:text-heat-yellow">
+            {{ formatDriverName(driver) }}
+          </a>
+        </li>
+      } @empty {
+        <p class="text-heat-muted">{{ 'associations.noDrivers' | t }}</p>
+      }
+    </ul>
+  </section>
+
+  <section class="heat-panel mb-6 p-5">
+    <h2 class="mb-4 font-display text-2xl">{{ 'associations.cars' | t }}</h2>
+    <div class="heat-scroll">
+      <table class="w-full min-w-[420px] text-left text-sm">
+        <thead class="text-xs uppercase tracking-widest text-heat-yellow">
+          <tr>
+            <th class="py-2">{{ 'logRace.car' | t }}</th>
+            <th class="py-2">{{ 'associations.uses' | t }}</th>
+            <th class="py-2">{{ 'associations.topDriver' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of carUsage(); track row.carId) {
+            <tr class="border-b border-heat-border">
+              <td class="py-2">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="h-3 w-3 shrink-0 rounded-full"
+                    [style.backgroundColor]="row.colorHex"
+                  ></span>
+                  <a [routerLink]="['/cars', row.carId]" class="hover:text-heat-yellow">
+                    {{ row.carName }}
+                  </a>
+                </div>
+              </td>
+              <td class="py-2 font-mono">{{ row.uses }}</td>
+              <td class="py-2">
+                @if (row.topDriverId) {
+                  <a
+                    [routerLink]="['/drivers', row.topDriverId]"
+                    class="hover:text-heat-yellow"
+                  >
+                    {{ row.topDriverName }}
+                  </a>
+                  <span class="ml-1 font-mono text-heat-muted">({{ row.topDriverUses }})</span>
+                } @else {
+                  —
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="py-3 text-heat-muted">
+                {{ 'associations.noCars' | t }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="heat-panel p-5">
+    <h2 class="mb-4 font-display text-2xl">{{ 'associations.races' | t }}</h2>
+    <div class="space-y-3">
+      @for (race of pagedRaces(); track race.id) {
+        <div class="border-b border-heat-border pb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="font-display text-lg tracking-wide">{{ raceLabel(race) }}</p>
+            <span
+              class="rounded-sm px-1.5 py-0.5 text-xs uppercase tracking-widest"
+              [class.status-planned]="race.status === 'planned'"
+              [class.status-completed]="race.status === 'completed'"
+              [class.status-cancelled]="race.status === 'cancelled'"
+            >
+              @switch (race.status) {
+                @case ('planned') {
+                  {{ 'championships.statusPlanned' | t }}
+                }
+                @case ('completed') {
+                  {{ 'championships.statusCompleted' | t }}
+                }
+                @case ('cancelled') {
+                  {{ 'championships.statusCancelled' | t }}
+                }
+                @default {
+                  {{ race.status }}
+                }
+              }
+            </span>
+          </div>
+          <p class="text-sm text-heat-muted">
+            {{ trackName(race.trackId) }}
+            @if (race.racedAt) {
+              · {{ race.racedAt }}
+            }
+          </p>
+        </div>
+      } @empty {
+        <p class="text-heat-muted">{{ 'associations.noRaces' | t }}</p>
+      }
+    </div>
+    @if (races().length > 0) {
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-heat-muted">
+          {{ 'associations.pageOf' | t: { page: page(), total: totalPages() } }}
+        </p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="heat-btn-secondary text-sm"
+            [disabled]="page() <= 1"
+            (click)="prevPage()"
+          >
+            {{ 'associations.pagePrev' | t }}
+          </button>
+          <button
+            type="button"
+            class="heat-btn-secondary text-sm"
+            [disabled]="page() >= totalPages()"
+            (click)="nextPage()"
+          >
+            {{ 'associations.pageNext' | t }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}

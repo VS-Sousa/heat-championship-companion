@@ -36,6 +36,20 @@ racesRouter.get('/breakdown/driver/:id/by-track',async(req,res)=>res.json(await 
 racesRouter.get('/breakdown/car/:id/by-driver',async(req,res)=>res.json(await stats.carByDriver(req.params.id)));
 racesRouter.get('/breakdown/car/:id/by-track',async(req,res)=>res.json(await stats.carByTrack(req.params.id)));
 racesRouter.get('/tracks/:trackId/driver-history',async(req,res)=>res.json(await stats.trackDrivers(req.params.trackId)));
+racesRouter.get('/by-association/:associationId',async(req,res)=>res.json(await stats.racesByAssociation(String(req.params.associationId))));
+racesRouter.get('/by-association/:associationId/car-usage',async(req,res)=>res.json(await stats.associationCarUsage(String(req.params.associationId))));
+racesRouter.post('/update-setup',requireWrite,async(req,res)=>{
+  const v=preRace.extend({raceId:z.string().uuid()}).parse(req.body);
+  const existing=(await db.query('select * from races where id=$1',[v.raceId])).rows[0];
+  if(!existing)throw Object.assign(new Error('Race not found.'),{status:404});
+  const isCompleted=existing.status==='completed';
+  const toPreRace=existing.status==='planned'||existing.status==='pre_race';
+  const values=[v.championshipId??null,v.associationId??null,v.trackId,v.name,v.abbreviation,v.scoringSystemId??null,v.reverseDirection,v.weatherCondition??null,v.trackCondition??null,v.racedAt??null,JSON.stringify(v.entries)];
+  const status=isCompleted?'completed':toPreRace?'pre_race':existing.status;
+  const stage=isCompleted?'post_race':toPreRace?'pre_race':existing.stage;
+  const row=(await db.query(`update races set championship_id=$1,association_id=$2,track_id=$3,name=$4,abbreviation=$5,scoring_system_id=$6,reverse_direction=$7,weather_condition=$8,track_condition=$9,raced_at=$10,entries=$11,status=$12,stage=$13 where id=$14 returning *`,[...values,status,stage,v.raceId])).rows[0];
+  res.json(mapRace(row));
+});
 racesRouter.get('/head-to-head/:driverId',async(req,res)=>res.json(await stats.headToHead(req.params.driverId)));
 racesRouter.get('/best-finish/:driverId',async(req,res)=>res.json(await stats.bestFinish(req.params.driverId)));
 racesRouter.post('/:id/cancel',requireWrite,async(req,res)=>{const row=(await db.query("update races set status='cancelled' where id=$1 returning *",[req.params.id])).rows[0];return row?res.json(mapRace(row)):res.status(404).json({error:'Race not found.'});});

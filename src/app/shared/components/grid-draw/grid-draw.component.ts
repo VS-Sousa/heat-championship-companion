@@ -8,7 +8,6 @@ import {
 } from '../../../core/services/grid.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { I18nService } from '../../../core/i18n/i18n.service';
-import { formatDriverName } from '../../../core/utils/driver-display';
 import { SearchableSelectComponent } from '../searchable-select/searchable-select.component';
 
 @Component({
@@ -33,16 +32,6 @@ import { SearchableSelectComponent } from '../searchable-select/searchable-selec
           {{ spinning() ? ('grid.drawing' | t) : ('grid.draw' | t) }}
         </button>
       </div>
-      @if (preview().length) {
-        <ol class="space-y-1 text-sm">
-          @for (row of preview(); track row.driverId) {
-            <li class="flex justify-between border-b border-heat-border/60 py-1">
-              <span class="font-mono text-heat-yellow">P{{ row.gridPosition }}</span>
-              <span>{{ labelFor(row.driverId) }}</span>
-            </li>
-          }
-        </ol>
-      }
     </div>
   `,
 })
@@ -56,7 +45,6 @@ export class GridDrawComponent {
 
   engine: GridEngine = 'random';
   readonly spinning = signal(false);
-  readonly preview = signal<GridAssignment[]>([]);
 
   readonly engineOptions = computed(() => {
     this.i18n.lang();
@@ -69,11 +57,6 @@ export class GridDrawComponent {
     ];
   });
 
-  labelFor(driverId: string): string {
-    const driver = this.drivers.find((d) => d.id === driverId);
-    return driver ? formatDriverName(driver) : driverId;
-  }
-
   draw(): void {
     if (this.spinning() || this.drivers.length < 1) return;
     this.spinning.set(true);
@@ -83,7 +66,6 @@ export class GridDrawComponent {
         this.drivers,
         this.standings
       );
-      this.preview.set(result);
       this.assigned.emit(result);
       this.spinning.set(false);
     }, 450);

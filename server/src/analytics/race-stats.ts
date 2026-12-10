@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { formatDriverName, mapCar, mapDriver } from '../mappers.js';
+import { formatDriverName, mapCar, mapDriver, mapRace } from '../mappers.js';
 import { fallbackIdentity, latestIdentities } from './standings.js';
 
 async function history(filter: {driverId?:string;carId?:string;trackId?:string}) {
@@ -53,3 +53,118 @@ export async function headToHead(id:string){const rows=await history({}),mine=ro
   for(const m of mine)for(const o of rows.filter(r=>r.raceId===m.raceId&&r.driverId!==id)){const v=groups.get(o.driverId)??{opponentId:o.driverId,opponentName:o.driverName,wins:0,losses:0,draws:0},mp=m.position,op=o.position;mp<op?v.wins++:mp>op?v.losses++:v.draws++;groups.set(o.driverId,v);}
   return [...groups.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses);}
 export async function bestFinish(id:string){const rows=(await driverHistory(id)).sort((a,b)=>a.position-b.position||String(b.racedAt??'').localeCompare(String(a.racedAt??'')));const r=rows[0];return r?{position:r.position,racedAt:r.racedAt,trackName:r.trackName}:null;}
+
+function pickTopMemberDriver(
+  byDriver: Map<string, number>,
+  driverName: Map<string, string>
+) {
+  let topDriverId = '';
+  let topDriverUses = 0;
+  for (const [driverId, uses] of byDriver) {
+    if (uses > topDriverUses) {
+      topDriverUses = uses;
+      topDriverId = driverId;
+      continue;
+    }
+    if (uses === topDriverUses && uses > 0 && driverId !== topDriverId) {
+      const current = driverName.get(topDriverId) ?? '';
+      const candidate = driverName.get(driverId) ?? '';
+      if (candidate.localeCompare(current) < 0) topDriverId = driverId;
+    }
+  }
+  return { topDriverId, topDriverUses };
+}
+
+export async function racesByAssociation(associationId: string) {
+  return (
+    await db.query(
+      `select * from races where association_id=$1 and status <> 'cancelled'
+       order by raced_at desc nulls last, created_at desc nulls last`,
+      [associationId]
+    )
+  ).rows.map(mapRace);
+}
+
+export async function associationCarUsage(associationId: string) {
+  const memberRows = (
+    await db.query(
+      'select driver_id from association_members where association_id=$1',
+      [associationId]
+    )
+  ).rows;
+  const memberSet = new Set(memberRows.map((row) => String(row.driver_id)));
+  const raceRows = (
+    await db.query(
+      "select id, entries from races where association_id=$1 and status='completed'",
+      [associationId]
+    )
+  ).rows;
+  const raceIds = raceRows.map((row) => String(row.id));
+  const [resultRows, carRows, driverRows] = await Promise.all([
+    raceIds.length
+      ? db.query(
+          'select race_id, driver_id, car_id from race_results where race_id = any($1::uuid[])',
+          [raceIds]
+        )
+      : Promise.resolve({ rows: [] as Array<Record<string, unknown>> }),
+    db.query('select * from cars'),
+    db.query('select * from drivers'),
+  ]);
+  const carById = new Map(
+    carRows.rows.map((row) => [String(row.id), mapCar(row)])
+  );
+  const driverName = new Map(
+    driverRows.rows.map((row) => [
+      String(row.id),
+      formatDriverName({ name: String(row.name), nickname: row.nickname as string | undefined }),
+    ])
+  );
+  const resultsByRace = new Map<string, Array<{ driverId: string; carId: string }>>();
+  for (const row of resultRows.rows) {
+    const raceId = String(row.race_id);
+    const list = resultsByRace.get(raceId) ?? [];
+    list.push({
+      driverId: String(row.driver_id),
+      carId: String(row.car_id),
+    });
+    resultsByRace.set(raceId, list);
+  }
+  const uses = new Map<string, number>();
+  const memberUsesByCar = new Map<string, Map<string, number>>();
+  for (const race of raceRows) {
+    const raceId = String(race.id);
+    let rows = resultsByRace.get(raceId) ?? [];
+    if (!rows.length && race.entries) {
+      const entries = race.entries as Array<{ driverId: string; carId: string }>;
+      rows = entries.map((entry) => ({
+        driverId: String(entry.driverId),
+        carId: String(entry.carId),
+      }));
+    }
+    for (const { driverId, carId } of rows) {
+      uses.set(carId, (uses.get(carId) ?? 0) + 1);
+      if (!memberSet.has(driverId)) continue;
+      const byDriver = memberUsesByCar.get(carId) ?? new Map<string, number>();
+      byDriver.set(driverId, (byDriver.get(driverId) ?? 0) + 1);
+      memberUsesByCar.set(carId, byDriver);
+    }
+  }
+  return [...uses.entries()]
+    .map(([carId, count]) => {
+      const car = carById.get(carId);
+      const { topDriverId, topDriverUses } = pickTopMemberDriver(
+        memberUsesByCar.get(carId) ?? new Map(),
+        driverName
+      );
+      return {
+        carId,
+        carName: car?.name ?? carId,
+        colorHex: car?.colorHex ?? '#000000',
+        uses: count,
+        topDriverId,
+        topDriverName: topDriverId ? driverName.get(topDriverId) ?? '—' : '—',
+        topDriverUses,
+      };
+    })
+    .sort((a, b) => b.uses - a.uses);
+}

@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   Car,
@@ -79,6 +79,7 @@ interface ChartLayout {
 })
 export class ChampionshipDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly championshipsService = inject(ChampionshipsService);
   private readonly racesService = inject(RacesService);
   private readonly tracksService = inject(TracksService);
@@ -593,7 +594,20 @@ export class ChampionshipDetailComponent implements OnInit {
     this.raceModal.set(null);
   }
 
+  editRace(race: Race): void {
+    const championship = this.championship();
+    if (!championship || !this.canEditEntries()) return;
+    this.closeRaceModal();
+    void this.router.navigate(['/log-race'], {
+      queryParams: {
+        championshipId: championship.id,
+        raceId: race.id,
+      },
+    });
+  }
+
   async cancelRace(race: Race): Promise<void> {
+    if (!this.canEditEntries()) return;
     const roundLabel = `${this.i18n.t('championships.round')} ${race.roundNumber} · ${this.trackName(race.trackId)}`;
     const confirmed = await this.confirmDialog.confirm({
       title: this.i18n.t('championships.cancelRace'),
@@ -637,7 +651,12 @@ export class ChampionshipDetailComponent implements OnInit {
   }
 
   closeRaffle(): void {
+    const wasOpen = !!this.raffleRaceId;
     this.raffleRaceId = null;
+    if (wasOpen) {
+      const id = this.championship()?.id;
+      if (id) void this.load(id);
+    }
   }
 
   async onTrackRaffled(trackId: string): Promise<void> {
@@ -647,11 +666,9 @@ export class ChampionshipDetailComponent implements OnInit {
         this.raffleRaceId,
         trackId
       );
-      this.raffleRaceId = null;
-      const id = this.championship()?.id;
-      if (id) await this.load(id);
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Raffle save failed.');
+      this.raffleRaceId = null;
     }
   }
 

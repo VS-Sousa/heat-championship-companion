@@ -7,7 +7,7 @@ import { ConfirmDialogService } from './confirm-dialog.service';
   template: `
     @if (confirm.request(); as req) {
       <div
-        class="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4"
+        class="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4"
         role="dialog"
         aria-modal="true"
         [attr.aria-labelledby]="titleId"

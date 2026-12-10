@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Car, Driver } from '../../core/models/domain.models';
+import { Association, Car, Driver } from '../../core/models/domain.models';
+import { AssociationsService } from '../../core/services/associations.service';
 import { CarsService } from '../../core/services/cars.service';
 import { DriversService } from '../../core/services/drivers.service';
 import { SessionService } from '../../core/services/session.service';
@@ -35,12 +36,17 @@ import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive
 export class DriversComponent implements OnInit {
   private readonly driversService = inject(DriversService);
   private readonly carsService = inject(CarsService);
+  private readonly associationsService = inject(AssociationsService);
   private readonly i18n = inject(I18nService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   readonly session = inject(SessionService);
 
   readonly drivers = signal<Driver[]>([]);
   readonly cars = signal<Car[]>([]);
+  readonly associations = signal<Association[]>([]);
+  /** associationId → member driver ids */
+  readonly membership = signal<Record<string, string[]>>({});
+  readonly associationFilter = signal('');
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
   readonly loading = signal(true);
@@ -50,10 +56,23 @@ export class DriversComponent implements OnInit {
 
   readonly filteredDrivers = computed(() => {
     const filter = this.listFilter();
-    const all = this.drivers();
-    if (filter === 'human') return all.filter((d) => !d.isLegend);
-    if (filter === 'legend') return all.filter((d) => d.isLegend);
-    return all;
+    const associationId = this.associationFilter();
+    let list = this.drivers();
+    if (filter === 'human') list = list.filter((d) => !d.isLegend);
+    else if (filter === 'legend') list = list.filter((d) => d.isLegend);
+    if (associationId) {
+      const members = new Set(this.membership()[associationId] ?? []);
+      list = list.filter((d) => members.has(d.id));
+    }
+    return list;
+  });
+
+  readonly associationOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('drivers.filterAllAssociations') },
+      ...this.associations().map((a) => ({ value: a.id, label: a.name })),
+    ];
   });
 
   readonly carOptions = computed(() =>
@@ -77,12 +96,21 @@ export class DriversComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [drivers, cars] = await Promise.all([
+      const [drivers, cars, associations] = await Promise.all([
         this.driversService.list(),
         this.carsService.list(),
+        this.associationsService.list(),
       ]);
       this.drivers.set(drivers);
       this.cars.set(cars);
+      this.associations.set(associations);
+      const membership: Record<string, string[]> = {};
+      await Promise.all(
+        associations.map(async (a) => {
+          membership[a.id] = await this.associationsService.listMemberIds(a.id);
+        })
+      );
+      this.membership.set(membership);
     } catch {
       this.error.set(this.i18n.t('common.loadFailed'));
     } finally {

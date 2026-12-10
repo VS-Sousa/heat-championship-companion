@@ -1,4 +1,5 @@
 import {
+  AssociationCarUsageRow,
   BreakdownStatRow,
   CarStatRow,
   CompletePlannedRaceRequest,
@@ -160,6 +161,43 @@ export class SupabaseRacesRepo implements RacesRepository {
     if (error) throw new Error(error.message);
     return mapRace(data as Record<string, unknown>);
   }
+
+  async updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
+    if (!request.raceId) throw new Error('Race id is required.');
+    const client = this.supabase.getClient();
+    const existing = await this.getRace(request.raceId);
+    if (!existing) throw new Error('Race not found.');
+    const isCompleted = existing.status === 'completed';
+    const toPreRace =
+      existing.status === 'planned' || existing.status === 'pre_race';
+    const row = {
+      championship_id: request.championshipId ?? existing.championshipId ?? null,
+      association_id: request.associationId ?? existing.associationId ?? null,
+      track_id: request.trackId,
+      name: request.name,
+      abbreviation: request.abbreviation,
+      scoring_system_id: request.scoringSystemId ?? null,
+      reverse_direction: request.reverseDirection,
+      weather_condition: request.weatherCondition ?? null,
+      track_condition: request.trackCondition ?? null,
+      raced_at: request.racedAt ?? null,
+      entries: request.entries,
+      ...(isCompleted
+        ? { status: 'completed', stage: 'post_race' }
+        : toPreRace
+          ? { status: 'pre_race', stage: 'pre_race' }
+          : {}),
+    };
+    const { data, error } = await client
+      .from('races')
+      .update(row)
+      .eq('id', request.raceId)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    return mapRace(data as Record<string, unknown>);
+  }
+
   async startLive(raceId: string): Promise<Race> { return this.setStage(raceId, 'in_race'); }
   async saveTelemetry(request: SaveTelemetryRequest): Promise<Race> {
     const { data, error } = await this.supabase.getClient().from('races').update({ telemetry: request.telemetry }).eq('id', request.raceId).select('*').single();
@@ -332,6 +370,135 @@ export class SupabaseRacesRepo implements RacesRepository {
         };
       })
       .sort((a, b) => b.wins - a.wins || b.races - a.races);
+  }
+
+  async listByAssociation(associationId: string): Promise<Race[]> {
+    const { data, error } = await this.supabase
+      .getClient()
+      .from('races')
+      .select('*')
+      .eq('association_id', associationId)
+      .neq('status', 'cancelled')
+      .order('raced_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => mapRace(row as Record<string, unknown>));
+  }
+
+  async getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]> {
+    const client = this.supabase.getClient();
+    const [{ data: memberRows, error: memberError }, { data: raceRows, error: raceError }] =
+      await Promise.all([
+        client
+          .from('association_members')
+          .select('driver_id')
+          .eq('association_id', associationId),
+        client
+          .from('races')
+          .select('id,entries')
+          .eq('association_id', associationId)
+          .eq('status', 'completed'),
+      ]);
+    if (memberError) throw new Error(memberError.message);
+    if (raceError) throw new Error(raceError.message);
+    const memberSet = new Set(
+      (memberRows ?? []).map((row) => String(row.driver_id))
+    );
+    const raceIds = (raceRows ?? []).map((row) => String(row.id));
+    const entriesByRace = new Map(
+      (raceRows ?? []).map((row) => [String(row.id), row.entries])
+    );
+    const [{ data: resultRows, error: resultError }, cars, drivers] =
+      await Promise.all([
+        raceIds.length
+          ? client
+              .from('race_results')
+              .select('race_id,driver_id,car_id')
+              .in('race_id', raceIds)
+          : Promise.resolve({ data: [], error: null }),
+        this.provider.cars.list(),
+        this.provider.drivers.list(),
+      ]);
+    if (resultError) throw new Error(resultError.message);
+    const carById = new Map(cars.map((car) => [car.id, car]));
+    const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
+    const uses = new Map<string, number>();
+    const memberUsesByCar = new Map<string, Map<string, number>>();
+    const resultsByRace = new Map<string, Array<{ driverId: string; carId: string }>>();
+    for (const row of resultRows ?? []) {
+      const raceId = String(row.race_id);
+      const list = resultsByRace.get(raceId) ?? [];
+      list.push({
+        driverId: String(row.driver_id),
+        carId: String(row.car_id),
+      });
+      resultsByRace.set(raceId, list);
+    }
+
+    for (const raceId of raceIds) {
+      let rows = resultsByRace.get(raceId) ?? [];
+      if (rows.length === 0) {
+        const entries = entriesByRace.get(raceId);
+        if (Array.isArray(entries)) {
+          rows = entries.map((entry) => ({
+            driverId: String((entry as { driverId: string }).driverId),
+            carId: String((entry as { carId: string }).carId),
+          }));
+        }
+      }
+      for (const { driverId, carId } of rows) {
+        uses.set(carId, (uses.get(carId) ?? 0) + 1);
+        if (!memberSet.has(driverId)) continue;
+        const byDriver = memberUsesByCar.get(carId) ?? new Map<string, number>();
+        byDriver.set(driverId, (byDriver.get(driverId) ?? 0) + 1);
+        memberUsesByCar.set(carId, byDriver);
+      }
+    }
+
+    return [...uses.entries()]
+      .map(([carId, count]) => {
+        const car = carById.get(carId);
+        const byDriver = memberUsesByCar.get(carId);
+        let topDriverId = '';
+        let topDriverUses = 0;
+        if (byDriver) {
+          for (const [driverId, driverUses] of byDriver) {
+            if (driverUses > topDriverUses) {
+              topDriverUses = driverUses;
+              topDriverId = driverId;
+              continue;
+            }
+            if (
+              driverUses === topDriverUses &&
+              topDriverUses > 0 &&
+              driverId !== topDriverId
+            ) {
+              const current = driverById.get(topDriverId);
+              const candidate = driverById.get(driverId);
+              const currentName = current ? formatDriverName(current) : '';
+              const candidateName = candidate
+                ? formatDriverName(candidate)
+                : '';
+              if (candidateName.localeCompare(currentName) < 0) {
+                topDriverId = driverId;
+              }
+            }
+          }
+        }
+        const topDriver = topDriverId ? driverById.get(topDriverId) : undefined;
+        return {
+          carId,
+          carName: car?.name ?? carId,
+          colorHex: car?.colorHex ?? '#000000',
+          uses: count,
+          topDriverId,
+          topDriverName: topDriver ? formatDriverName(topDriver) : '—',
+          topDriverUses,
+        };
+      })
+      .sort((a, b) => b.uses - a.uses);
   }
 
   async getDriverHeadToHead(driverId: string): Promise<HeadToHeadRow[]> {

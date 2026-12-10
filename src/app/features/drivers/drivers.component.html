@@ -36,11 +36,23 @@
 }
 
 <section class="heat-panel p-4 sm:p-5">
-  <div class="mb-4">
+  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
     <app-driver-kind-filter
       [value]="listFilter()"
       (valueChange)="listFilter.set($event)"
     />
+    <div class="w-full sm:max-w-xs">
+      <label class="heat-label" for="driverAssociationFilter">
+        {{ 'drivers.filterAssociation' | t }}
+      </label>
+      <app-searchable-select
+        inputId="driverAssociationFilter"
+        name="associationFilter"
+        [ngModel]="associationFilter()"
+        (ngModelChange)="associationFilter.set($event)"
+        [options]="associationOptions()"
+      />
+    </div>
   </div>
   @if (loading()) {
     <p class="text-heat-muted">{{ 'drivers.loading' | t }}</p>
@@ -95,7 +107,7 @@
 
 @if (formOpen()) {
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-4"
+    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 p-4"
     role="dialog"
     aria-modal="true"
     appDialogEsc

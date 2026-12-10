@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Association, Driver } from '../../core/models/domain.models';
 import { AssociationsService } from '../../core/services/associations.service';
 import { DriversService } from '../../core/services/drivers.service';
@@ -14,7 +15,13 @@ import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive
 @Component({
   selector: 'app-associations',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, EmptyStateComponent, DialogEscDirective],
+  imports: [
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    EmptyStateComponent,
+    DialogEscDirective,
+  ],
   templateUrl: './associations.component.html',
 })
 export class AssociationsComponent implements OnInit {

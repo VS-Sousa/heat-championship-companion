@@ -476,3 +476,13 @@ export interface TrackDriverHistoryRow {
   avgFinish: number | null;
   bestFinish: number | null;
 }
+
+export interface AssociationCarUsageRow {
+  carId: string;
+  carName: string;
+  colorHex: string;
+  uses: number;
+  topDriverId: string;
+  topDriverName: string;
+  topDriverUses: number;
+}

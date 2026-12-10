@@ -578,7 +578,7 @@
                   </p>
                 }
               </div>
-              @if (session.isHost()) {
+              @if (canEditEntries()) {
                 <div
                   class="flex flex-wrap gap-2"
                   (click)="$event.stopPropagation()"
@@ -594,9 +594,22 @@
                     </button>
                   }
                   @if (race.status === 'planned') {
-                    <a routerLink="/log-race" class="heat-btn-primary text-sm">
+                    <a
+                      [routerLink]="['/log-race']"
+                      [queryParams]="{ championshipId: championship()!.id, raceId: race.id }"
+                      class="heat-btn-primary text-sm"
+                    >
                       {{ 'nav.logRace' | t }}
                     </a>
+                  }
+                  @if (race.status === 'completed') {
+                    <button
+                      type="button"
+                      class="heat-btn-secondary text-sm"
+                      (click)="editRace(race)"
+                    >
+                      {{ 'championships.editRace' | t }}
+                    </button>
                   }
                   @if (race.status === 'completed' || race.status === 'planned') {
                     <button
@@ -715,7 +728,7 @@
 
   @if (raceModal(); as modal) {
     <div
-      class="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+      class="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       (click)="closeRaceModal()"

@@ -1,4 +1,5 @@
 import {
+  AssociationCarUsageRow,
   BreakdownStatRow,
   CarStatRow,
   CompletePlannedRaceRequest,
@@ -124,6 +125,39 @@ export class PreviewRacesRepo implements RacesRepository {
         entries: request.entries, status: 'pre_race', stage: 'pre_race',
       };
       if (existing) db.races[db.races.indexOf(existing)] = saved; else db.races.push(saved);
+    });
+    return saved;
+  }
+
+  async updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
+    if (!request.raceId) throw new Error('Race id is required.');
+    let saved!: Race;
+    this.store.update((db) => {
+      const existing = db.races.find((x) => x.id === request.raceId);
+      if (!existing) throw new Error('Race not found.');
+      const isCompleted = existing.status === 'completed';
+      const toPreRace =
+        existing.status === 'planned' || existing.status === 'pre_race';
+      saved = {
+        ...existing,
+        championshipId: request.championshipId ?? existing.championshipId,
+        associationId: request.associationId ?? existing.associationId,
+        trackId: request.trackId,
+        name: request.name,
+        abbreviation: request.abbreviation,
+        scoringSystemId: request.scoringSystemId,
+        reverseDirection: request.reverseDirection,
+        weatherCondition: request.weatherCondition,
+        trackCondition: request.trackCondition,
+        racedAt: request.racedAt,
+        entries: request.entries,
+        ...(isCompleted
+          ? { status: 'completed' as const, stage: 'post_race' as const }
+          : toPreRace
+            ? { status: 'pre_race' as const, stage: 'pre_race' as const }
+            : {}),
+      };
+      db.races[db.races.indexOf(existing)] = saved;
     });
     return saved;
   }
@@ -295,6 +329,107 @@ export class PreviewRacesRepo implements RacesRepository {
         avgFinish: finishCount ? finishSum / finishCount : null,
       }))
       .sort((a, b) => b.wins - a.wins || b.races - a.races);
+  }
+
+  async listByAssociation(associationId: string): Promise<Race[]> {
+    return this.store
+      .snapshot()
+      .races.filter(
+        (race) =>
+          race.associationId === associationId && race.status !== 'cancelled'
+      )
+      .sort((a, b) =>
+        (b.racedAt ?? b.createdAt ?? '').localeCompare(
+          a.racedAt ?? a.createdAt ?? ''
+        )
+      );
+  }
+
+  async getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]> {
+    const snapshot = this.store.snapshot();
+    const memberSet = new Set(
+      snapshot.associationMembers
+        .filter((row) => row.associationId === associationId)
+        .map((row) => row.driverId)
+    );
+    const [cars, drivers] = await Promise.all([
+      this.provider.cars.list(),
+      this.provider.drivers.list(),
+    ]);
+    const carById = new Map(cars.map((car) => [car.id, car]));
+    const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
+    const uses = new Map<string, number>();
+    const memberUsesByCar = new Map<string, Map<string, number>>();
+
+    for (const race of snapshot.races.filter(
+      (row) =>
+        row.associationId === associationId && row.status === 'completed'
+    )) {
+      let rows = snapshot.results
+        .filter((result) => result.raceId === race.id)
+        .map((result) => ({
+          driverId: result.driverId,
+          carId: result.carId,
+        }));
+      if (rows.length === 0 && race.entries?.length) {
+        rows = race.entries.map((entry) => ({
+          driverId: entry.driverId,
+          carId: entry.carId,
+        }));
+      }
+      for (const { driverId, carId } of rows) {
+        uses.set(carId, (uses.get(carId) ?? 0) + 1);
+        if (!memberSet.has(driverId)) continue;
+        const byDriver = memberUsesByCar.get(carId) ?? new Map<string, number>();
+        byDriver.set(driverId, (byDriver.get(driverId) ?? 0) + 1);
+        memberUsesByCar.set(carId, byDriver);
+      }
+    }
+
+    return [...uses.entries()]
+      .map(([carId, count]) => {
+        const car = carById.get(carId);
+        const byDriver = memberUsesByCar.get(carId);
+        let topDriverId = '';
+        let topDriverUses = 0;
+        if (byDriver) {
+          for (const [driverId, driverUses] of byDriver) {
+            if (driverUses > topDriverUses) {
+              topDriverUses = driverUses;
+              topDriverId = driverId;
+              continue;
+            }
+            if (
+              driverUses === topDriverUses &&
+              topDriverUses > 0 &&
+              driverId !== topDriverId
+            ) {
+              const current = driverById.get(topDriverId);
+              const candidate = driverById.get(driverId);
+              const currentName = current ? formatDriverName(current) : '';
+              const candidateName = candidate
+                ? formatDriverName(candidate)
+                : '';
+              if (candidateName.localeCompare(currentName) < 0) {
+                topDriverId = driverId;
+              }
+            }
+          }
+        }
+        const topDriver = topDriverId ? driverById.get(topDriverId) : undefined;
+        return {
+          carId,
+          carName: car?.name ?? carId,
+          colorHex: car?.colorHex ?? '#000000',
+          uses: count,
+          topDriverId,
+          topDriverName: topDriver ? formatDriverName(topDriver) : '—',
+          topDriverUses,
+        };
+      })
+      .sort((a, b) => b.uses - a.uses);
   }
 
   async getDriverHeadToHead(driverId: string): Promise<HeadToHeadRow[]> {

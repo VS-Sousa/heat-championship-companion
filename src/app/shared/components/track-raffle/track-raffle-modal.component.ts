@@ -9,10 +9,10 @@ import { TrackRaffleComponent } from './track-raffle.component';
   imports: [TranslatePipe, TrackRaffleComponent],
   template: `
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
       role="dialog"
       aria-modal="true"
-      (click)="closed.emit()"
+      (click)="requestClose()"
     >
       <div
         class="heat-panel w-full max-w-md space-y-4 p-5 shadow-xl"
@@ -28,7 +28,7 @@ import { TrackRaffleComponent } from './track-raffle.component';
           <button
             type="button"
             class="heat-btn-ghost text-sm"
-            (click)="closed.emit()"
+            (click)="requestClose()"
           >
             {{ 'common.close' | t }}
           </button>
@@ -46,8 +46,23 @@ export class TrackRaffleModalComponent {
   @Output() selected = new EventEmitter<string>();
   @Output() closed = new EventEmitter<void>();
 
+  private closing = false;
+  private closeTimer?: ReturnType<typeof setTimeout>;
+
   onSelected(trackId: string): void {
+    if (this.closing) return;
+    this.closing = true;
     this.selected.emit(trackId);
+    clearTimeout(this.closeTimer);
+    this.closeTimer = setTimeout(() => {
+      this.closed.emit();
+      this.closing = false;
+    }, 2500);
+  }
+
+  requestClose(): void {
+    if (this.closing) return;
+    clearTimeout(this.closeTimer);
     this.closed.emit();
   }
 }

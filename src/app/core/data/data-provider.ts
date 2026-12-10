@@ -1,5 +1,6 @@
 import {
   Association,
+  AssociationCarUsageRow,
   BadgeAward,
   BadgeDefinition,
   BreakdownStatRow,
@@ -182,6 +183,11 @@ export interface RacesRepository {
   getCarBreakdownByDriver(carId: string): Promise<BreakdownStatRow[]>;
   getCarBreakdownByTrack(carId: string): Promise<BreakdownStatRow[]>;
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]>;
+  listByAssociation(associationId: string): Promise<Race[]>;
+  getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]>;
+  updateRaceSetup(request: SavePreRaceRequest): Promise<Race>;
   getDriverHeadToHead(driverId: string): Promise<HeadToHeadRow[]>;
   getDriverBestFinish(
     driverId: string

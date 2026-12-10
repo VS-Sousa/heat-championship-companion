@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import {
+  AssociationCarUsageRow,
   BreakdownStatRow,
   Association,
   BadgeAward,
@@ -378,6 +379,9 @@ class LocalRacesRepo implements RacesRepository {
     return this.api.post<Race>(`/races/${raceId}/cancel`);
   }
   savePreRace(request: SavePreRaceRequest): Promise<Race> { return this.api.post('/races/pre-race', request); }
+  updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
+    return this.api.post('/races/update-setup', request);
+  }
   startLive(raceId: string): Promise<Race> { return this.api.post(`/races/${raceId}/start-live`); }
   saveTelemetry(request: SaveTelemetryRequest): Promise<Race> { return this.api.put(`/races/${request.raceId}/telemetry`, request); }
   openPodium(raceId: string): Promise<Race> { return this.api.post(`/races/${raceId}/open-podium`); }
@@ -428,6 +432,18 @@ class LocalRacesRepo implements RacesRepository {
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.api.get<TrackDriverHistoryRow[]>(
       `/races/tracks/${trackId}/driver-history`
+    );
+  }
+
+  listByAssociation(associationId: string): Promise<Race[]> {
+    return this.api.get<Race[]>(`/races/by-association/${associationId}`);
+  }
+
+  getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]> {
+    return this.api.get<AssociationCarUsageRow[]>(
+      `/races/by-association/${associationId}/car-usage`
     );
   }
 

@@ -54,7 +54,8 @@
             <tr>
               <th class="py-2">{{ 'badges.badge' | t }}</th>
               <th class="py-2">{{ 'badges.driver' | t }}</th>
-              <th class="py-2">{{ 'badges.date' | t }}</th>
+              <th class="py-2">{{ 'badges.raceDate' | t }}</th>
+              <th class="py-2">{{ 'badges.race' | t }}</th>
             </tr>
           </thead>
           <tbody>
@@ -66,7 +67,8 @@
                     {{ driverName(award.driverId) }}
                   </a>
                 </td>
-                <td class="py-2 font-mono">{{ award.awardedAt.slice(0, 10) }}</td>
+                <td class="py-2 font-mono">{{ raceDate(award.raceId) }}</td>
+                <td class="py-2">{{ raceLabel(award.raceId) }}</td>
               </tr>
             }
           </tbody>

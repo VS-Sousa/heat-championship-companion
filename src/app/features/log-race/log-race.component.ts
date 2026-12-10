@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   Association,
   Car,
@@ -104,6 +104,7 @@ export class LogRaceComponent implements OnInit {
   private readonly scoringSystemsService = inject(ScoringSystemsService);
   private readonly garageService = inject(GarageUpgradesService);
   private readonly racesService = inject(RacesService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -129,6 +130,10 @@ export class LogRaceComponent implements OnInit {
   readonly scoringSystems = signal<ScoringSystem[]>([]);
   readonly upgrades = signal<GarageUpgrade[]>([]);
   readonly plannedRaces = signal<Race[]>([]);
+  /** All non-cancelled championship races (planned + in progress + completed) for edit. */
+  readonly championshipRaces = signal<Race[]>([]);
+  /** Recent standalone races available to edit. */
+  readonly standaloneEditRaces = signal<Race[]>([]);
   readonly standings = signal<StandingRow[]>([]);
   /** Registered entries of the selected championship (championship mode). */
   readonly championshipEntries = signal<ChampionshipEntry[]>([]);
@@ -138,6 +143,8 @@ export class LogRaceComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showRaffle = signal(false);
+  /** True while editing a race that is already completed. */
+  readonly editingCompleted = signal(false);
 
   // --- step 1 ---
   readonly entries = signal<EntryDraft[]>([]);
@@ -235,9 +242,13 @@ export class LogRaceComponent implements OnInit {
     return this.scoringSystems().find((s) => s.id === id)?.name ?? null;
   });
 
-  /** Championship mode needs a planned calendar slot; block continuing when none exists. */
+  /** Championship mode needs a planned calendar slot when not editing an existing race. */
   readonly noPlannedRacesAvailable = computed(() =>
-    this.isChampionshipMode() && !this.raceId() && this.plannedRaces().length === 0
+    this.isChampionshipMode() &&
+    !this.editingCompleted() &&
+    !this.raceId() &&
+    this.plannedRaces().length === 0 &&
+    !this.plannedRaceId()
   );
 
   readonly championshipOptions = computed(() =>
@@ -249,10 +260,25 @@ export class LogRaceComponent implements OnInit {
 
   readonly plannedRaceOptions = computed(() => {
     this.i18n.lang();
-    return this.plannedRaces().map((race) => ({
+    const races =
+      this.championshipRaces().length > 0
+        ? this.championshipRaces()
+        : this.plannedRaces();
+    return races.map((race) => ({
       value: race.id,
-      label: `${this.i18n.t('championships.round')} ${race.roundNumber}`,
+      label: this.racePickerLabel(race),
     }));
+  });
+
+  readonly standaloneEditOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('logRace.selectEditRace') },
+      ...this.standaloneEditRaces().map((race) => ({
+        value: race.id,
+        label: this.racePickerLabel(race),
+      })),
+    ];
   });
 
   readonly trackOptions = computed(() =>
@@ -329,13 +355,19 @@ export class LogRaceComponent implements OnInit {
       this.upgrades.set(upgrades);
       // Standalone scoring is required; preselect the first system.
       if (scoringSystems[0]) this.scoringSystemId.set(scoringSystems[0].id);
-      if (championships[0]) {
+      const editChampionshipId =
+        this.route.snapshot.queryParamMap.get('championshipId');
+      const editRaceId = this.route.snapshot.queryParamMap.get('raceId');
+      if (editChampionshipId && editRaceId) {
+        await this.openRaceForEdit(editChampionshipId, editRaceId);
+      } else if (championships[0]) {
         this.championshipId.set(championships[0].id);
         await this.loadPlanned(championships[0].id);
         await this.loadChampionshipEntries(championships[0].id);
       } else {
         this.raceType.set('standalone');
         this.resetStandaloneEntries();
+        await this.loadStandaloneEditRaces();
       }
     } catch (err) {
       this.error.set(
@@ -346,17 +378,51 @@ export class LogRaceComponent implements OnInit {
     }
   }
 
+  /** Deep-link from championship detail: hydrate a specific race for edit. */
+  private async openRaceForEdit(
+    championshipId: string,
+    raceId: string
+  ): Promise<void> {
+    const championship = await this.championshipsService.getById(championshipId);
+    if (!championship) {
+      throw new Error(this.i18n.t('championships.notFound'));
+    }
+    if (!championship.isActive || championship.finishedAt) {
+      throw new Error(this.i18n.t('championships.errorFinalizedLocked'));
+    }
+    if (!this.championships().some((c) => c.id === championship.id)) {
+      this.championships.update((list) => [...list, championship]);
+    }
+    this.raceType.set('championship');
+    this.championshipId.set(championship.id);
+    await this.loadPlanned(championship.id);
+    await this.loadChampionshipEntries(championship.id);
+    const race =
+      this.championshipRaces().find((r) => r.id === raceId) ??
+      (await this.racesService.getRace(raceId));
+    if (!race || race.championshipId !== championship.id) {
+      throw new Error(this.i18n.t('logRace.errorPlanned'));
+    }
+    this.plannedRaceId.set(race.id);
+    await this.hydrateRace(race);
+  }
+
   // ---------------------------------------------------------------- step 1
 
   async setRaceType(type: 'championship' | 'standalone'): Promise<void> {
     if (this.raceType() === type) return;
     this.raceType.set(type);
     this.error.set(null);
+    this.editingCompleted.set(false);
+    this.raceId.set(null);
+    this.savedRace.set(null);
+    this.finishRows.set([]);
     try {
       if (type === 'championship') {
         await this.loadChampionshipEntries(this.championshipId());
       } else {
         this.resetStandaloneEntries();
+        await this.loadStandaloneEditRaces();
       }
     } catch (err) {
       this.error.set(
@@ -369,6 +435,10 @@ export class LogRaceComponent implements OnInit {
     this.championshipId.set(id);
     this.plannedRaceId.set('');
     this.trackId.set('');
+    this.editingCompleted.set(false);
+    this.raceId.set(null);
+    this.savedRace.set(null);
+    this.finishRows.set([]);
     try {
       await this.loadPlanned(id);
       await this.loadChampionshipEntries(id);
@@ -377,6 +447,27 @@ export class LogRaceComponent implements OnInit {
         err instanceof Error ? err.message : 'Failed to load championship.'
       );
     }
+  }
+
+  private racePickerLabel(race: Race): string {
+    const round =
+      race.roundNumber != null
+        ? `${this.i18n.t('championships.round')} ${race.roundNumber}`
+        : race.name?.trim() ||
+          race.abbreviation?.trim() ||
+          race.id.slice(0, 8);
+    const statusKey =
+      race.status === 'planned'
+        ? 'championships.statusPlanned'
+        : race.status === 'completed'
+          ? 'championships.statusCompleted'
+          : race.status === 'cancelled'
+            ? 'championships.statusCancelled'
+            : null;
+    const status = statusKey
+      ? this.i18n.t(statusKey)
+      : race.status;
+    return `${round} · ${status}`;
   }
 
   /** Prefill the grid from the championship's registered entries (cars locked). */
@@ -472,31 +563,164 @@ export class LogRaceComponent implements OnInit {
     return this.upgrades().find((u) => u.id === id)?.name ?? id;
   }
 
-  onPlannedRaceChange(id: string): void {
+  async onPlannedRaceChange(id: string): Promise<void> {
     this.plannedRaceId.set(id);
-    const race = this.plannedRaces().find((r) => r.id === id);
-    this.trackId.set(race?.trackId ?? '');
-    if (race?.reverseDirection !== undefined) {
-      this.reverseDirection.set(!!race.reverseDirection);
+    const race =
+      this.championshipRaces().find((r) => r.id === id) ??
+      this.plannedRaces().find((r) => r.id === id);
+    if (!race) return;
+    if (race.status === 'planned') {
+      this.editingCompleted.set(false);
+      this.raceId.set(null);
+      this.savedRace.set(null);
+      this.finishRows.set([]);
+      this.trackId.set(race.trackId ?? '');
+      if (race.reverseDirection !== undefined) {
+        this.reverseDirection.set(!!race.reverseDirection);
+      }
+      if (race.name) this.raceName = race.name;
+      if (race.abbreviation) this.raceAbbreviation = race.abbreviation;
+      await this.loadChampionshipEntries(this.championshipId());
+      return;
+    }
+    await this.hydrateRace(race);
+  }
+
+  async onStandaloneEditChange(id: string): Promise<void> {
+    if (!id) {
+      this.editingCompleted.set(false);
+      this.raceId.set(null);
+      this.savedRace.set(null);
+      this.finishRows.set([]);
+      this.resetStandaloneEntries();
+      return;
+    }
+    const race = this.standaloneEditRaces().find((r) => r.id === id);
+    if (!race) return;
+    await this.hydrateRace(race);
+  }
+
+  private assertChampionshipEditable(): void {
+    const championship = this.selectedChampionship();
+    if (
+      this.isChampionshipMode() &&
+      championship &&
+      (!championship.isActive || championship.finishedAt)
+    ) {
+      throw new Error(this.i18n.t('championships.errorFinalizedLocked'));
+    }
+  }
+
+  private async hydrateRace(race: Race): Promise<void> {
+    if (race.championshipId) {
+      const championship =
+        this.championships().find((c) => c.id === race.championshipId) ??
+        (await this.championshipsService.getById(race.championshipId));
+      if (championship && (!championship.isActive || championship.finishedAt)) {
+        throw new Error(this.i18n.t('championships.errorFinalizedLocked'));
+      }
+    }
+    this.raceId.set(race.id);
+    this.savedRace.set(race);
+    this.editingCompleted.set(race.status === 'completed');
+    this.plannedRaceId.set(race.id);
+    this.trackId.set(race.trackId ?? '');
+    this.reverseDirection.set(!!race.reverseDirection);
+    this.associationId.set(race.associationId ?? '');
+    this.scoringSystemId.set(race.scoringSystemId ?? '');
+    this.raceName = race.name ?? '';
+    this.raceAbbreviation = race.abbreviation ?? '';
+    this.racedAt = (race.racedAt ?? new Date().toISOString()).slice(0, 10);
+    this.weatherCondition = race.weatherCondition ?? '';
+    this.useTrackConditions = !!race.trackCondition;
+    this.telemetry.set(race.telemetry ?? []);
+
+    const entries = [...(race.entries ?? [])].sort(
+      (a, b) => a.gridPosition - b.gridPosition
+    );
+    if (entries.length) {
+      this.entries.set(
+        entries.map((e) => {
+          const champ = this.championshipEntries().find(
+            (c) => c.driverId === e.driverId || c.carId === e.carId
+          );
+          const driver = this.drivers().find((d) => d.id === e.driverId);
+          return {
+            driverId: e.driverId,
+            carId: e.carId,
+            gridPosition: e.gridPosition,
+            loadout: [...(e.loadout ?? [])],
+            carLocked: this.isChampionshipMode() || !!driver?.isLegend,
+            number: e.number ?? champ?.number ?? null,
+            abbreviation: e.abbreviation ?? champ?.abbreviation ?? '',
+            originalDriverId: champ?.driverId ?? e.driverId,
+          };
+        })
+      );
+    }
+
+    if (race.status === 'completed') {
+      const results = await this.racesService.listResultsByRace(race.id);
+      this.finishRows.set(
+        results.map((r) => ({
+          driverId: r.driverId,
+          carId: r.carId,
+          gridPosition: r.gridPosition,
+          loadout: [...(r.loadout ?? [])],
+          gapTurns: r.gapTurns ?? 0,
+        }))
+      );
+      this.driverOfDayId.set(
+        results.find((r) => r.driverOfTheDay)?.driverId ?? ''
+      );
+    } else {
+      this.finishRows.set([]);
+      this.driverOfDayId.set('');
     }
   }
 
   private async loadPlanned(championshipId: string): Promise<void> {
     if (!championshipId) {
       this.plannedRaces.set([]);
+      this.championshipRaces.set([]);
       this.standings.set([]);
       return;
     }
-    const [planned, standings] = await Promise.all([
+    const [planned, allRaces, standings] = await Promise.all([
       this.championshipsService.listPlannedRaces(championshipId),
+      this.championshipsService.listRaces(championshipId),
       this.championshipsService.getStandings(championshipId),
     ]);
+    const editable = allRaces
+      .filter((r) => r.status !== 'cancelled')
+      .sort((a, b) => (a.roundNumber ?? 0) - (b.roundNumber ?? 0));
     this.plannedRaces.set(planned);
+    this.championshipRaces.set(editable);
     this.standings.set(standings);
     if (planned[0]) {
       this.plannedRaceId.set(planned[0].id);
       this.trackId.set(planned[0].trackId ?? '');
+      this.editingCompleted.set(false);
+      this.raceId.set(null);
+    } else if (editable[0]) {
+      this.plannedRaceId.set(editable[0].id);
+      await this.hydrateRace(editable[0]);
     }
+  }
+
+  private async loadStandaloneEditRaces(): Promise<void> {
+    const recent = await this.racesService.listRecent(40);
+    this.standaloneEditRaces.set(
+      recent.filter(
+        (r) =>
+          r.raceType === 'standalone' &&
+          r.status !== 'cancelled' &&
+          (r.status === 'completed' ||
+            r.status === 'pre_race' ||
+            r.status === 'in_race' ||
+            r.status === 'post_race')
+      )
+    );
   }
 
   addEntryRow(): void {
@@ -652,18 +876,28 @@ export class LogRaceComponent implements OnInit {
 
   onGridAssigned(assignments: GridAssignment[]): void {
     const byDriver = new Map(assignments.map((a) => [a.driverId, a.gridPosition]));
-    this.entries.update((rows) =>
-      rows.map((row) =>
+    this.entries.update((rows) => {
+      const next = rows.map((row) =>
         row.driverId && byDriver.has(row.driverId)
           ? { ...row, gridPosition: byDriver.get(row.driverId)! }
           : row
-      )
-    );
+      );
+      return [...next].sort((a, b) => a.gridPosition - b.gridPosition);
+    });
+  }
+
+  moveEntryRow(index: number, delta: -1 | 1): void {
+    this.entries.update((rows) => {
+      const target = index + delta;
+      if (target < 0 || target >= rows.length) return rows;
+      const next = [...rows];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((row, i) => ({ ...row, gridPosition: i + 1 }));
+    });
   }
 
   onTrackRaffled(trackId: string): void {
     this.trackId.set(trackId);
-    this.showRaffle.set(false);
   }
 
   private validateStep1(): void {
@@ -727,6 +961,7 @@ export class LogRaceComponent implements OnInit {
     this.success.set(null);
     this.saving.set(true);
     try {
+      this.assertChampionshipEditable();
       this.validateStep1();
 
       const useGarage = this.useGarage();
@@ -745,7 +980,7 @@ export class LogRaceComponent implements OnInit {
         loadout: useGarage ? row.loadout : [],
       }));
 
-      const pre = await this.racesService.savePreRace({
+      const setupPayload = {
         raceId:
           this.raceId() ??
           (championshipMode ? this.plannedRaceId() || undefined : undefined),
@@ -764,7 +999,26 @@ export class LogRaceComponent implements OnInit {
         racedAt: this.racedAt,
         useGarage,
         entries,
-      });
+      };
+
+      if (this.editingCompleted()) {
+        if (!setupPayload.raceId) {
+          throw new Error(this.i18n.t('logRace.errorPlanned'));
+        }
+        const updated = await this.racesService.updateRaceSetup({
+          ...setupPayload,
+          raceId: setupPayload.raceId,
+        });
+        this.raceId.set(updated.id);
+        this.savedRace.set(updated);
+        this.telemetry.set(updated.telemetry ?? this.telemetry());
+        this.liveDriverId.set('');
+        this.liveCornerOrder.set(null);
+        this.step.set(2);
+        return;
+      }
+
+      const pre = await this.racesService.savePreRace(setupPayload);
       this.raceId.set(pre.id);
 
       const live = await this.racesService.startLive(pre.id);
@@ -877,22 +1131,32 @@ export class LogRaceComponent implements OnInit {
         raceId,
         telemetry: this.telemetry(),
       });
-      const race = await this.racesService.openPodium(raceId);
+      const race = this.editingCompleted()
+        ? ((await this.racesService.getRace(raceId)) ?? this.savedRace())
+        : await this.racesService.openPodium(raceId);
+      if (!race) throw new Error('Race not found.');
       this.savedRace.set(race);
 
+      const prior = this.finishRows();
+      const priorByDriver = new Map(prior.map((r) => [r.driverId, r]));
       const entries = [...this.entries()].sort(
         (a, b) => a.gridPosition - b.gridPosition
       );
       this.finishRows.set(
-        entries.map((e) => ({
-          driverId: e.driverId,
-          carId: e.carId,
-          gridPosition: Number(e.gridPosition),
-          loadout: this.useGarage() ? e.loadout : [],
-          gapTurns: 0,
-        }))
+        entries.map((e) => {
+          const existing = priorByDriver.get(e.driverId);
+          return {
+            driverId: e.driverId,
+            carId: e.carId,
+            gridPosition: Number(e.gridPosition),
+            loadout: this.useGarage() ? e.loadout : [],
+            gapTurns: existing?.gapTurns ?? 0,
+          };
+        })
       );
-      this.driverOfDayId.set('');
+      if (!this.editingCompleted()) {
+        this.driverOfDayId.set('');
+      }
       this.step.set(3);
     } catch (err) {
       this.error.set(

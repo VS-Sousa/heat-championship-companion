@@ -83,6 +83,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'associations/:id',
+        loadComponent: () =>
+          import('./features/associations/association-detail.component').then(
+            (m) => m.AssociationDetailComponent
+          ),
+      },
+      {
         path: 'scoring-systems',
         loadComponent: () =>
           import('./features/scoring-systems/scoring-systems.component').then(

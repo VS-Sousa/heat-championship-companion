@@ -7,13 +7,21 @@ import { SessionService } from '../../core/services/session.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { ColorInputComponent } from '../../shared/components/color-input/color-input.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
 
 @Component({
   selector: 'app-cars',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, RouterLink, EmptyStateComponent, DialogEscDirective],
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    RouterLink,
+    EmptyStateComponent,
+    DialogEscDirective,
+    ColorInputComponent,
+  ],
   templateUrl: './cars.component.html',
   styleUrl: './cars.component.css',
 })
