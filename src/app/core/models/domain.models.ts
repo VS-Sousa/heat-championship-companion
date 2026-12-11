@@ -150,16 +150,53 @@ export type RaceStatus =
 export type TelemetryEventType =
   | 'fastest_turn'
   | 'slipstream_overtake'
+  | 'corner_attempt'
+  /** @deprecated Legacy; ignored by badge evaluator. */
   | 'corner_speed_ok'
+  /** @deprecated Legacy; ignored by badge evaluator. */
   | 'corner_spin';
+
+export type CornerAttemptOutcome = 'clean' | 'spin';
 
 export interface TelemetryEvent {
   id: string;
   driverId: string;
   type: TelemetryEventType;
+  /** Speed / turn value (required for fastest_turn and corner_attempt). */
+  value?: number;
   cornerOrder?: number;
+  /** Snapshot of TrackCorner.maxSpeed at log time (corner_attempt). */
+  maxSpeed?: number;
+  outcome?: CornerAttemptOutcome;
+  /** Driver overtaken (slipstream_overtake). */
+  targetDriverId?: string;
   note?: string;
   createdAt?: string;
+}
+
+/** Compact historical leaders for a badge (aggregated, not persisted titles). */
+export interface BadgeLeaderEntry {
+  driverId: string;
+  count: number;
+}
+
+export interface BadgeLeadersRow {
+  badgeId: string;
+  leaders: BadgeLeaderEntry[];
+}
+
+export type BadgeLeadersScope =
+  | 'global'
+  | 'association'
+  | 'championship'
+  | 'series';
+
+export interface ListBadgeLeadersRequest {
+  scope: BadgeLeadersScope;
+  associationId?: string;
+  championshipId?: string;
+  seriesId?: string;
+  topN?: number;
 }
 
 export interface RaceEntry {

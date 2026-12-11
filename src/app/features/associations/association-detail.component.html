@@ -28,6 +28,11 @@
     </p>
   </div>
 
+  <app-badge-leaders-panel
+    scope="association"
+    [associationId]="association()!.id"
+  />
+
   <section class="heat-panel mb-6 p-5">
     <h2 class="mb-4 font-display text-2xl">{{ 'associations.members' | t }}</h2>
     <ul class="space-y-2 text-sm">

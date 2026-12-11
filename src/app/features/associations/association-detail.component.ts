@@ -14,13 +14,14 @@ import { TracksService } from '../../core/services/tracks.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
+import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
 
 const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-association-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, BadgeLeadersPanelComponent],
   templateUrl: './association-detail.component.html',
 })
 export class AssociationDetailComponent implements OnInit {

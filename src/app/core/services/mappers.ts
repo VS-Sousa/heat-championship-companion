@@ -46,18 +46,32 @@ function mapTrackCorner(value: unknown): TrackCorner {
   };
 }
 
+function optionalNumber(
+  camel: unknown,
+  snake: unknown
+): number | undefined {
+  const raw = camel !== null && camel !== undefined ? camel : snake;
+  if (raw === null || raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  return Number.isNaN(n) ? undefined : n;
+}
+
 function mapTelemetryEvent(value: unknown): TelemetryEvent {
   const event = asRecord(value);
+  const outcomeRaw = event['outcome'];
+  const outcome =
+    outcomeRaw === 'clean' || outcomeRaw === 'spin' ? outcomeRaw : undefined;
+  const target =
+    event['targetDriverId'] ?? event['target_driver_id'];
   return {
     id: String(event['id']),
     driverId: String(event['driverId'] ?? event['driver_id']),
     type: event['type'] as TelemetryEvent['type'],
-    cornerOrder:
-      event['cornerOrder'] !== null && event['cornerOrder'] !== undefined
-        ? Number(event['cornerOrder'])
-        : event['corner_order'] !== null && event['corner_order'] !== undefined
-          ? Number(event['corner_order'])
-          : undefined,
+    value: optionalNumber(event['value'], event['value']),
+    cornerOrder: optionalNumber(event['cornerOrder'], event['corner_order']),
+    maxSpeed: optionalNumber(event['maxSpeed'], event['max_speed']),
+    outcome,
+    targetDriverId: target ? String(target) : undefined,
     note: event['note'] ? String(event['note']) : undefined,
     createdAt: event['createdAt']
       ? String(event['createdAt'])

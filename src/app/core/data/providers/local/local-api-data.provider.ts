@@ -5,6 +5,8 @@ import {
   Association,
   BadgeAward,
   BadgeDefinition,
+  BadgeLeadersRow,
+  ListBadgeLeadersRequest,
   Car,
   CarStatRow,
   Championship,
@@ -170,6 +172,15 @@ class LocalBadgesRepo implements BadgesRepository {
   listAwards(filters: { driverId?: string; raceId?: string; associationId?: string } = {}): Promise<BadgeAward[]> {
     const params = new URLSearchParams(Object.entries(filters).filter((x): x is [string, string] => !!x[1]));
     return this.api.get(`/badges/awards?${params}`);
+  }
+  listLeaders(request: ListBadgeLeadersRequest): Promise<BadgeLeadersRow[]> {
+    const params = new URLSearchParams();
+    params.set('scope', request.scope);
+    if (request.associationId) params.set('associationId', request.associationId);
+    if (request.championshipId) params.set('championshipId', request.championshipId);
+    if (request.seriesId) params.set('seriesId', request.seriesId);
+    if (request.topN != null) params.set('topN', String(request.topN));
+    return this.api.get(`/badges/leaders?${params}`);
   }
 }
 

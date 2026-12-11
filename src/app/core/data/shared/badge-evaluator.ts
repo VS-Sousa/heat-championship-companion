@@ -1,28 +1,26 @@
 import {
   BadgeAward,
   TelemetryEvent,
-  TelemetryEventType,
 } from '../../models/domain.models';
-
-const METRIC_BY_TYPE: Record<TelemetryEventType, string> = {
-  slipstream_overtake: 'slipstream_overtakes',
-  corner_speed_ok: 'corner_speed_ok',
-  fastest_turn: 'fastest_turn',
-  corner_spin: 'corner_spins',
-};
-
-const BADGE_BY_METRIC: Record<string, string> = {
-  slipstream_overtakes: 'vacuum_architect',
-  corner_speed_ok: 'lead_foot',
-  fastest_turn: 'swiss_watch',
-  corner_spins: 'russian_roulette',
-};
 
 /** Badge ids awarded from race_results (grid/finish/driver of the day). */
 export const RESULT_BADGE_IDS = {
   poleConverter: 'pole_converter',
   comebackKing: 'comeback_king',
   cleanSweep: 'clean_sweep',
+} as const;
+
+/** Telemetry / corner badge ids. */
+export const TELEMETRY_BADGE_IDS = {
+  leadFoot: 'lead_foot',
+  vacuumArchitect: 'vacuum_architect',
+  vacuumMagnet: 'vacuum_magnet',
+  firstLicense: 'first_license',
+  limitStretcher: 'limit_stretcher',
+  limitRunner: 'limit_runner',
+  russianRoulette: 'russian_roulette',
+  spinCatastrophe: 'spin_catastrophe',
+  spinWhisker: 'spin_whisker',
 } as const;
 
 /** Minimal result shape needed to evaluate result-based badges. */
@@ -33,43 +31,163 @@ export interface BadgeResultInput {
   driverOfTheDay?: boolean;
 }
 
-/** Pick winners per telemetry metric for a completed race. */
-function evaluateTelemetryBadges(telemetry: TelemetryEvent[]): {
-  badgeId: string;
-  driverId: string;
-}[] {
-  const counts = new Map<string, Map<string, number>>();
-  for (const event of telemetry) {
-    const metric = METRIC_BY_TYPE[event.type];
-    if (!metric) continue;
-    const byDriver = counts.get(metric) ?? new Map<string, number>();
-    byDriver.set(event.driverId, (byDriver.get(event.driverId) ?? 0) + 1);
-    counts.set(metric, byDriver);
-  }
+type Winner = { badgeId: string; driverId: string };
 
-  const winners: { badgeId: string; driverId: string }[] = [];
-  for (const [metric, byDriver] of counts) {
-    const badgeId = BADGE_BY_METRIC[metric];
-    if (!badgeId || !byDriver.size) continue;
-    const ranked = [...byDriver.entries()].sort((a, b) => b[1] - a[1]);
-    const topScore = ranked[0][1];
-    if (topScore <= 0) continue;
-    for (const [driverId, score] of ranked) {
-      if (score !== topScore) break;
-      winners.push({ badgeId, driverId });
-    }
+function winnersByExtreme(
+  scores: Map<string, number>,
+  badgeId: string,
+  mode: 'max' | 'min'
+): Winner[] {
+  if (!scores.size) return [];
+  const values = [...scores.values()];
+  const target =
+    mode === 'max' ? Math.max(...values) : Math.min(...values);
+  const winners: Winner[] = [];
+  for (const [driverId, score] of scores) {
+    if (score === target) winners.push({ badgeId, driverId });
   }
   return winners;
 }
 
-/** Pick winners derived from the race results table. */
-function evaluateResultBadges(results: BadgeResultInput[]): {
-  badgeId: string;
-  driverId: string;
-}[] {
-  const winners: { badgeId: string; driverId: string }[] = [];
+function winnersByMaxCount(counts: Map<string, number>, badgeId: string): Winner[] {
+  if (!counts.size) return [];
+  const top = Math.max(...counts.values());
+  if (top <= 0) return [];
+  return winnersByExtreme(counts, badgeId, 'max');
+}
 
-  // Pole converter + clean sweep (pole, win and driver of the day).
+/** Pick winners per telemetry metrics for a completed race. */
+function evaluateTelemetryBadges(telemetry: TelemetryEvent[]): Winner[] {
+  const winners: Winner[] = [];
+
+  // lead_foot: highest fastest_turn value (per-driver max, then across drivers).
+  const turnBest = new Map<string, number>();
+  for (const event of telemetry) {
+    if (event.type !== 'fastest_turn') continue;
+    if (typeof event.value !== 'number' || Number.isNaN(event.value)) continue;
+    const prev = turnBest.get(event.driverId);
+    if (prev === undefined || event.value > prev) {
+      turnBest.set(event.driverId, event.value);
+    }
+  }
+  if (turnBest.size) {
+    winners.push(
+      ...winnersByExtreme(turnBest, TELEMETRY_BADGE_IDS.leadFoot, 'max')
+    );
+  }
+
+  // vacuum_architect: most slipstream overtakes as attacker.
+  const slipstreamMade = new Map<string, number>();
+  // vacuum_magnet: most times as target.
+  const slipstreamSuffered = new Map<string, number>();
+  for (const event of telemetry) {
+    if (event.type !== 'slipstream_overtake') continue;
+    slipstreamMade.set(
+      event.driverId,
+      (slipstreamMade.get(event.driverId) ?? 0) + 1
+    );
+    if (event.targetDriverId) {
+      slipstreamSuffered.set(
+        event.targetDriverId,
+        (slipstreamSuffered.get(event.targetDriverId) ?? 0) + 1
+      );
+    }
+  }
+  winners.push(
+    ...winnersByMaxCount(slipstreamMade, TELEMETRY_BADGE_IDS.vacuumArchitect)
+  );
+  winners.push(
+    ...winnersByMaxCount(slipstreamSuffered, TELEMETRY_BADGE_IDS.vacuumMagnet)
+  );
+
+  // Corner attempts (legacy corner_speed_ok / corner_spin ignored).
+  const withinLimit = new Map<string, number>();
+  const overspeedCleanCount = new Map<string, number>();
+  const overspeedCleanMaxDelta = new Map<string, number>();
+  const spinCount = new Map<string, number>();
+  const spinMaxDelta = new Map<string, number>();
+  const spinMinDelta = new Map<string, number>();
+
+  for (const event of telemetry) {
+    if (event.type !== 'corner_attempt') continue;
+    if (typeof event.value !== 'number' || Number.isNaN(event.value)) continue;
+    if (typeof event.maxSpeed !== 'number' || Number.isNaN(event.maxSpeed)) {
+      continue;
+    }
+    if (event.outcome !== 'clean' && event.outcome !== 'spin') continue;
+
+    const delta = event.value - event.maxSpeed;
+    const driverId = event.driverId;
+
+    if (event.outcome === 'clean') {
+      if (event.value <= event.maxSpeed) {
+        withinLimit.set(driverId, (withinLimit.get(driverId) ?? 0) + 1);
+      } else {
+        overspeedCleanCount.set(
+          driverId,
+          (overspeedCleanCount.get(driverId) ?? 0) + 1
+        );
+        const prev = overspeedCleanMaxDelta.get(driverId);
+        if (prev === undefined || delta > prev) {
+          overspeedCleanMaxDelta.set(driverId, delta);
+        }
+      }
+    } else {
+      spinCount.set(driverId, (spinCount.get(driverId) ?? 0) + 1);
+      const prevMax = spinMaxDelta.get(driverId);
+      if (prevMax === undefined || delta > prevMax) {
+        spinMaxDelta.set(driverId, delta);
+      }
+      const prevMin = spinMinDelta.get(driverId);
+      if (prevMin === undefined || delta < prevMin) {
+        spinMinDelta.set(driverId, delta);
+      }
+    }
+  }
+
+  winners.push(
+    ...winnersByMaxCount(withinLimit, TELEMETRY_BADGE_IDS.firstLicense)
+  );
+  if (overspeedCleanMaxDelta.size) {
+    winners.push(
+      ...winnersByExtreme(
+        overspeedCleanMaxDelta,
+        TELEMETRY_BADGE_IDS.limitStretcher,
+        'max'
+      )
+    );
+  }
+  winners.push(
+    ...winnersByMaxCount(
+      overspeedCleanCount,
+      TELEMETRY_BADGE_IDS.limitRunner
+    )
+  );
+  winners.push(
+    ...winnersByMaxCount(spinCount, TELEMETRY_BADGE_IDS.russianRoulette)
+  );
+  if (spinMaxDelta.size) {
+    winners.push(
+      ...winnersByExtreme(
+        spinMaxDelta,
+        TELEMETRY_BADGE_IDS.spinCatastrophe,
+        'max'
+      )
+    );
+  }
+  if (spinMinDelta.size) {
+    winners.push(
+      ...winnersByExtreme(spinMinDelta, TELEMETRY_BADGE_IDS.spinWhisker, 'min')
+    );
+  }
+
+  return winners;
+}
+
+/** Pick winners derived from the race results table. */
+function evaluateResultBadges(results: BadgeResultInput[]): Winner[] {
+  const winners: Winner[] = [];
+
   for (const result of results) {
     if (result.gridPosition === 1 && result.position === 1) {
       winners.push({
@@ -85,7 +203,6 @@ function evaluateResultBadges(results: BadgeResultInput[]): {
     }
   }
 
-  // Comeback king: largest positive grid -> finish gain (ties share the badge).
   let bestGain = 0;
   for (const result of results) {
     bestGain = Math.max(bestGain, result.gridPosition - result.position);
@@ -136,4 +253,30 @@ export function resolveCornerOrder(
 ): number {
   if (!reverse || cornersCount <= 0) return logicalOrder;
   return cornersCount - logicalOrder + 1;
+}
+
+/** Aggregate award counts into top-N leaders per badge (client/preview helper). */
+export function aggregateBadgeLeaders(
+  awards: { badgeId: string; driverId: string }[],
+  topN = 5
+): { badgeId: string; leaders: { driverId: string; count: number }[] }[] {
+  const byBadge = new Map<string, Map<string, number>>();
+  for (const award of awards) {
+    const byDriver = byBadge.get(award.badgeId) ?? new Map<string, number>();
+    byDriver.set(award.driverId, (byDriver.get(award.driverId) ?? 0) + 1);
+    byBadge.set(award.badgeId, byDriver);
+  }
+  const rows: {
+    badgeId: string;
+    leaders: { driverId: string; count: number }[];
+  }[] = [];
+  for (const [badgeId, byDriver] of byBadge) {
+    const leaders = [...byDriver.entries()]
+      .map(([driverId, count]) => ({ driverId, count }))
+      .sort((a, b) => b.count - a.count || a.driverId.localeCompare(b.driverId))
+      .slice(0, topN);
+    rows.push({ badgeId, leaders });
+  }
+  rows.sort((a, b) => a.badgeId.localeCompare(b.badgeId));
+  return rows;
 }

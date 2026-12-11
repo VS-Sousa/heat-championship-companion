@@ -31,6 +31,7 @@ import {
 } from '../../shared/components/searchable-select/searchable-select.component';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
 
 type StandingsView = 'table' | 'chart';
 type StandingsTab = 'drivers' | 'constructors';
@@ -73,6 +74,7 @@ interface ChartLayout {
     TranslatePipe,
     TrackRaffleModalComponent,
     SearchableSelectComponent,
+    BadgeLeadersPanelComponent,
   ],
   templateUrl: './championship-detail.component.html',
   styleUrl: './championship-detail.component.css',
@@ -169,11 +171,26 @@ export class ChampionshipDetailComponent implements OnInit {
   );
 
   raffleRaceId: string | null = null;
+  readonly addingRound = signal(false);
+  readonly editingPlannedId = signal<string | null>(null);
+  readonly editTrackId = signal('');
+  readonly savingPlanned = signal(false);
   readonly raceModal = signal<{
     race: Race;
     results: RaceResultDetailRow[];
     loading: boolean;
   } | null>(null);
+
+  readonly trackOptions = computed((): SearchableSelectOption[] => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('championships.trackOptional') },
+      ...this.tracks().map((track) => ({
+        value: track.id,
+        label: track.name,
+      })),
+    ];
+  });
 
   readonly formatDriverName = formatDriverName;
 
@@ -478,6 +495,61 @@ export class ChampionshipDetailComponent implements OnInit {
     this.calendarView.set(view);
   }
 
+  async addRound(): Promise<void> {
+    const c = this.championship();
+    if (!c || !this.canEditEntries() || this.addingRound()) return;
+    const nextRound =
+      Math.max(0, ...this.races().map((r) => r.roundNumber ?? 0)) + 1;
+    this.error.set(null);
+    this.addingRound.set(true);
+    try {
+      await this.championshipsService.addPlannedRounds(c.id, [
+        { roundNumber: nextRound },
+      ]);
+      await this.load(c.id);
+    } catch (err) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Failed to add round.'
+      );
+    } finally {
+      this.addingRound.set(false);
+    }
+  }
+
+  startEditPlanned(race: Race): void {
+    if (!this.canEditEntries() || race.status !== 'planned') return;
+    this.editingPlannedId.set(race.id);
+    this.editTrackId.set(race.trackId ?? '');
+  }
+
+  cancelEditPlanned(): void {
+    this.editingPlannedId.set(null);
+    this.editTrackId.set('');
+  }
+
+  async savePlannedTrack(): Promise<void> {
+    const raceId = this.editingPlannedId();
+    if (!raceId || !this.canEditEntries() || this.savingPlanned()) return;
+    this.error.set(null);
+    this.savingPlanned.set(true);
+    try {
+      const trackId = this.editTrackId().trim();
+      await this.championshipsService.updatePlannedRaceTrack(
+        raceId,
+        trackId || null
+      );
+      this.cancelEditPlanned();
+      const id = this.championship()?.id;
+      if (id) await this.load(id);
+    } catch (err) {
+      this.error.set(
+        err instanceof Error ? err.message : 'Failed to update round.'
+      );
+    } finally {
+      this.savingPlanned.set(false);
+    }
+  }
+
   finishInRace(driverId: string, race: Race): string {
     if (race.status !== 'completed') return '—';
     const prog = this.progression();
@@ -666,6 +738,9 @@ export class ChampionshipDetailComponent implements OnInit {
         this.raffleRaceId,
         trackId
       );
+      if (this.editingPlannedId() === this.raffleRaceId) {
+        this.editTrackId.set(trackId);
+      }
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Raffle save failed.');
       this.raffleRaceId = null;

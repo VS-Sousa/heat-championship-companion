@@ -213,14 +213,23 @@ create table if not exists badge_awards (
 );
 
 insert into badge_definitions (id, name, description, metric) values
-  ('vacuum_architect', 'O Arquiteto do Vácuo', 'Mais ultrapassagens via vácuo na corrida', 'slipstream_overtakes'),
-  ('lead_foot', 'Pé de Chumbo', 'Mais passagens no limite de curva sem estourar', 'corner_speed_ok'),
-  ('swiss_watch', 'Relógio Suíço', 'Turno mais rápido da prova', 'fastest_turn'),
-  ('russian_roulette', 'Roleta Russa', 'Mais estouros/rodadas em curvas', 'corner_spins'),
+  ('lead_foot', 'Pé de Chumbo', 'Maior velocidade de turno registrada na corrida', 'fastest_turn'),
+  ('vacuum_architect', 'Mago da Aerodinâmica', 'Mais ultrapassagens via vácuo na corrida', 'slipstream_overtakes'),
+  ('vacuum_magnet', 'Abre-Alas', 'Mais ultrapassagens pelo vácuo sofridas na corrida', 'slipstream_suffered'),
+  ('first_license', 'Primeira Habilitação', 'Mais curvas feitas dentro do limite de velocidade', 'corner_within_limit'),
+  ('limit_stretcher', 'No Limite', 'Maior diferença acima do limite de curva sem rodar', 'corner_overspeed_max_clean'),
+  ('limit_runner', 'Sangue Frio, Motor Quente', 'Mais curvas acima do limite de velocidade sem rodar', 'corner_overspeed_count_clean'),
+  ('russian_roulette', 'Rei do Giro', 'Mais curvas em que o piloto rodou', 'corner_spins'),
+  ('spin_catastrophe', 'Catástrofe', 'Maior diferença acima do limite em uma rodagem', 'corner_spin_delta_max'),
+  ('spin_whisker', 'Por um Fio', 'Menor diferença acima do limite em uma rodagem', 'corner_spin_delta_min'),
   ('pole_converter', 'Pole Convertida', 'Largou na pole e venceu a corrida', 'pole_conversions'),
   ('comeback_king', 'Rei da Virada', 'Maior ganho de posições entre o grid e a chegada', 'positions_gained'),
   ('clean_sweep', 'Hat-trick', 'Pole, vitória e piloto do dia na mesma corrida', 'clean_sweep')
 on conflict (id) do nothing;
+
+create index if not exists badge_awards_association_id_idx on badge_awards (association_id);
+create index if not exists badge_awards_badge_driver_idx on badge_awards (badge_id, driver_id);
+create index if not exists badge_awards_race_id_idx on badge_awards (race_id);
 
 insert into profiles (username, password_text, role)
 values ('host', 'host', 'host') on conflict (username) do nothing;

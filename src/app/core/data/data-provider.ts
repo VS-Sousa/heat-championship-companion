@@ -3,6 +3,8 @@ import {
   AssociationCarUsageRow,
   BadgeAward,
   BadgeDefinition,
+  BadgeLeadersRow,
+  ListBadgeLeadersRequest,
   BreakdownStatRow,
   Car,
   CarStatRow,
@@ -101,6 +103,7 @@ export interface BadgesRepository {
     raceId?: string;
     associationId?: string;
   }): Promise<BadgeAward[]>;
+  listLeaders(request: ListBadgeLeadersRequest): Promise<BadgeLeadersRow[]>;
 }
 
 export type ChampionshipUpdateInput = Omit<

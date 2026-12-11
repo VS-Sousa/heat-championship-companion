@@ -1,0 +1,50 @@
+<section class="heat-panel mb-6 p-4 sm:p-5">
+  <h2 class="mb-4 font-display text-2xl tracking-wider">{{ titleKey | t }}</h2>
+
+  @if (loading()) {
+    <div class="grid gap-3 sm:grid-cols-2" aria-busy="true">
+      @for (_ of [1, 2, 3, 4]; track _) {
+        <div class="animate-pulse rounded-sm border border-heat-border bg-heat-steel/40 p-3">
+          <div class="mb-3 h-4 w-2/3 rounded bg-heat-border/80"></div>
+          <div class="mb-2 h-3 w-1/2 rounded bg-heat-border/60"></div>
+          <div class="h-3 w-2/5 rounded bg-heat-border/60"></div>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-heat-muted">{{ 'badges.leadersError' | t }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  } @else if (!rows().length) {
+    <p class="text-heat-muted">{{ 'badges.leadersEmpty' | t }}</p>
+  } @else {
+    <div class="grid gap-3 sm:grid-cols-2">
+      @for (row of rows(); track row.badgeId) {
+        <article class="rounded-sm border border-heat-border bg-heat-steel/40 p-3">
+          <p class="mb-2 font-display text-lg tracking-wider">
+            {{ badgeName(row.badgeId) }}
+          </p>
+          <ol class="space-y-1 text-sm">
+            @for (leader of row.leaders; track leader.driverId; let i = $index) {
+              <li class="flex items-center justify-between gap-2">
+                <span>
+                  <span class="mr-2 font-mono text-heat-yellow">{{ i + 1 }}</span>
+                  <a
+                    [routerLink]="['/drivers', leader.driverId]"
+                    class="hover:text-heat-yellow"
+                  >
+                    {{ driverName(leader.driverId) }}
+                  </a>
+                </span>
+                <span class="font-mono text-heat-muted">×{{ leader.count }}</span>
+              </li>
+            }
+          </ol>
+        </article>
+      }
+    </div>
+  }
+</section>

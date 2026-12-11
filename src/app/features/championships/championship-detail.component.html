@@ -44,6 +44,18 @@
     }
   </div>
 
+  <app-badge-leaders-panel
+    scope="championship"
+    [championshipId]="championship()!.id"
+  />
+  @if (championship()!.seriesId) {
+    <app-badge-leaders-panel
+      scope="series"
+      [seriesId]="championship()!.seriesId"
+      titleKey="badges.leadersSeries"
+    />
+  }
+
   <div class="grid gap-4 sm:gap-6">
     <!-- Standings -->
     <section class="heat-panel p-4 sm:p-5">
@@ -504,27 +516,43 @@
         <h2 class="font-display text-xl tracking-wider sm:text-2xl">
           {{ 'championships.calendar' | t }}
         </h2>
-        <div class="view-toggle" role="tablist" [attr.aria-label]="'championships.calendar' | t">
-          <button
-            type="button"
-            role="tab"
-            class="view-toggle__btn"
-            [class.view-toggle__btn--active]="calendarView() === 'list'"
-            [attr.aria-selected]="calendarView() === 'list'"
-            (click)="setCalendarView('list')"
-          >
-            {{ 'view.list' | t }}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="view-toggle__btn"
-            [class.view-toggle__btn--active]="calendarView() === 'table'"
-            [attr.aria-selected]="calendarView() === 'table'"
-            (click)="setCalendarView('table')"
-          >
-            {{ 'view.table' | t }}
-          </button>
+        <div class="flex flex-wrap items-center gap-2">
+          @if (canEditEntries()) {
+            <button
+              type="button"
+              class="heat-btn-secondary text-sm"
+              [disabled]="addingRound()"
+              (click)="addRound()"
+            >
+              @if (addingRound()) {
+                {{ 'common.saving' | t }}
+              } @else {
+                {{ 'championships.addRound' | t }}
+              }
+            </button>
+          }
+          <div class="view-toggle" role="tablist" [attr.aria-label]="'championships.calendar' | t">
+            <button
+              type="button"
+              role="tab"
+              class="view-toggle__btn"
+              [class.view-toggle__btn--active]="calendarView() === 'list'"
+              [attr.aria-selected]="calendarView() === 'list'"
+              (click)="setCalendarView('list')"
+            >
+              {{ 'view.list' | t }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="view-toggle__btn"
+              [class.view-toggle__btn--active]="calendarView() === 'table'"
+              [attr.aria-selected]="calendarView() === 'table'"
+              (click)="setCalendarView('table')"
+            >
+              {{ 'view.table' | t }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -580,45 +608,88 @@
               </div>
               @if (canEditEntries()) {
                 <div
-                  class="flex flex-wrap gap-2"
+                  class="flex w-full flex-col gap-3 sm:w-auto"
                   (click)="$event.stopPropagation()"
                   (keydown)="$event.stopPropagation()"
                 >
-                  @if (race.status === 'planned' && !race.trackId) {
-                    <button
-                      type="button"
-                      class="heat-btn-secondary text-sm"
-                      (click)="raffleRaceId = race.id"
-                    >
-                      {{ 'raffle.drawTrack' | t }}
-                    </button>
-                  }
-                  @if (race.status === 'planned') {
-                    <a
-                      [routerLink]="['/log-race']"
-                      [queryParams]="{ championshipId: championship()!.id, raceId: race.id }"
-                      class="heat-btn-primary text-sm"
-                    >
-                      {{ 'nav.logRace' | t }}
-                    </a>
-                  }
-                  @if (race.status === 'completed') {
-                    <button
-                      type="button"
-                      class="heat-btn-secondary text-sm"
-                      (click)="editRace(race)"
-                    >
-                      {{ 'championships.editRace' | t }}
-                    </button>
-                  }
-                  @if (race.status === 'completed' || race.status === 'planned') {
-                    <button
-                      type="button"
-                      class="heat-btn-danger text-sm"
-                      (click)="cancelRace(race)"
-                    >
-                      {{ 'championships.cancelRace' | t }}
-                    </button>
+                  @if (race.status === 'planned' && editingPlannedId() === race.id) {
+                    <div class="flex w-full min-w-0 flex-col gap-2 sm:min-w-[16rem]">
+                      <label class="heat-label" [attr.for]="'edit-track-' + race.id">
+                        {{ 'championships.trackOptional' | t }}
+                      </label>
+                      <app-searchable-select
+                        [inputId]="'edit-track-' + race.id"
+                        [name]="'editTrack-' + race.id"
+                        [ngModel]="editTrackId()"
+                        (ngModelChange)="editTrackId.set($event)"
+                        [options]="trackOptions()"
+                      />
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          class="heat-btn-primary text-sm"
+                          [disabled]="savingPlanned()"
+                          (click)="savePlannedTrack()"
+                        >
+                          @if (savingPlanned()) {
+                            {{ 'common.saving' | t }}
+                          } @else {
+                            {{ 'championships.saveRound' | t }}
+                          }
+                        </button>
+                        <button
+                          type="button"
+                          class="heat-btn-secondary text-sm"
+                          (click)="raffleRaceId = race.id"
+                        >
+                          {{ 'raffle.drawTrack' | t }}
+                        </button>
+                        <button
+                          type="button"
+                          class="heat-btn-ghost text-sm"
+                          (click)="cancelEditPlanned()"
+                        >
+                          {{ 'common.close' | t }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      @if (race.status === 'planned') {
+                        <button
+                          type="button"
+                          class="heat-btn-secondary text-sm"
+                          (click)="startEditPlanned(race)"
+                        >
+                          {{ 'championships.editRound' | t }}
+                        </button>
+                        <a
+                          [routerLink]="['/log-race']"
+                          [queryParams]="{ championshipId: championship()!.id, raceId: race.id }"
+                          class="heat-btn-primary text-sm"
+                        >
+                          {{ 'nav.logRace' | t }}
+                        </a>
+                      }
+                      @if (race.status === 'completed') {
+                        <button
+                          type="button"
+                          class="heat-btn-secondary text-sm"
+                          (click)="editRace(race)"
+                        >
+                          {{ 'championships.editRace' | t }}
+                        </button>
+                      }
+                      @if (race.status === 'completed' || race.status === 'planned') {
+                        <button
+                          type="button"
+                          class="heat-btn-danger text-sm"
+                          (click)="cancelRace(race)"
+                        >
+                          {{ 'championships.cancelRace' | t }}
+                        </button>
+                      }
+                    </div>
                   }
                 </div>
               }

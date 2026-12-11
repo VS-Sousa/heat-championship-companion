@@ -13,11 +13,12 @@ import { TracksService } from '../../core/services/tracks.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
+import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
 
 @Component({
   selector: 'app-badges',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, BadgeLeadersPanelComponent],
   templateUrl: './badges.component.html',
 })
 export class BadgesComponent implements OnInit {

@@ -13,6 +13,7 @@ import {
   RaceEntry,
   ScoringSystem,
   StandingRow,
+  CornerAttemptOutcome,
   TelemetryEvent,
   TelemetryEventType,
   Track,
@@ -66,13 +67,7 @@ interface FinishRow {
 export const TELEMETRY_EVENT_TYPES: TelemetryEventType[] = [
   'fastest_turn',
   'slipstream_overtake',
-  'corner_speed_ok',
-  'corner_spin',
-];
-
-const CORNER_EVENT_TYPES: TelemetryEventType[] = [
-  'corner_speed_ok',
-  'corner_spin',
+  'corner_attempt',
 ];
 
 interface DisplayCorner {
@@ -130,10 +125,8 @@ export class LogRaceComponent implements OnInit {
   readonly scoringSystems = signal<ScoringSystem[]>([]);
   readonly upgrades = signal<GarageUpgrade[]>([]);
   readonly plannedRaces = signal<Race[]>([]);
-  /** All non-cancelled championship races (planned + in progress + completed) for edit. */
+  /** Championship races loaded for deep-link edit (from championship detail). */
   readonly championshipRaces = signal<Race[]>([]);
-  /** Recent standalone races available to edit. */
-  readonly standaloneEditRaces = signal<Race[]>([]);
   readonly standings = signal<StandingRow[]>([]);
   /** Registered entries of the selected championship (championship mode). */
   readonly championshipEntries = signal<ChampionshipEntry[]>([]);
@@ -167,6 +160,9 @@ export class LogRaceComponent implements OnInit {
   readonly liveDriverId = signal('');
   readonly liveEventType = signal<TelemetryEventType>('fastest_turn');
   readonly liveCornerOrder = signal<number | null>(null);
+  readonly liveValue = signal<number | null>(null);
+  readonly liveTargetDriverId = signal('');
+  readonly liveCornerOutcome = signal<CornerAttemptOutcome>('clean');
 
   // --- step 3 ---
   readonly finishRows = signal<FinishRow[]>([]);
@@ -225,9 +221,23 @@ export class LogRaceComponent implements OnInit {
       .sort((a, b) => a.raceOrder - b.raceOrder);
   });
 
-  readonly needsCorner = computed(() =>
-    CORNER_EVENT_TYPES.includes(this.liveEventType())
+  readonly needsCorner = computed(
+    () => this.liveEventType() === 'corner_attempt'
   );
+
+  readonly needsValue = computed(() => {
+    const type = this.liveEventType();
+    return type === 'fastest_turn' || type === 'corner_attempt';
+  });
+
+  readonly needsTarget = computed(
+    () => this.liveEventType() === 'slipstream_overtake'
+  );
+
+  readonly slipstreamTargets = computed(() => {
+    const attacker = this.liveDriverId();
+    return this.raceDrivers().filter((d) => d.id !== attacker);
+  });
 
   /** Championship races always use the championship's scoring system. */
   readonly activeScoringSystem = computed(() => {
@@ -260,25 +270,17 @@ export class LogRaceComponent implements OnInit {
 
   readonly plannedRaceOptions = computed(() => {
     this.i18n.lang();
-    const races =
-      this.championshipRaces().length > 0
-        ? this.championshipRaces()
-        : this.plannedRaces();
-    return races.map((race) => ({
+    const planned = this.plannedRaces();
+    const currentId = this.plannedRaceId() || this.raceId();
+    // Deep-link edit: keep the current non-planned race visible in the picker.
+    const extra =
+      currentId && !planned.some((r) => r.id === currentId)
+        ? this.championshipRaces().filter((r) => r.id === currentId)
+        : [];
+    return [...planned, ...extra].map((race) => ({
       value: race.id,
       label: this.racePickerLabel(race),
     }));
-  });
-
-  readonly standaloneEditOptions = computed(() => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('logRace.selectEditRace') },
-      ...this.standaloneEditRaces().map((race) => ({
-        value: race.id,
-        label: this.racePickerLabel(race),
-      })),
-    ];
   });
 
   readonly trackOptions = computed(() =>
@@ -367,7 +369,6 @@ export class LogRaceComponent implements OnInit {
       } else {
         this.raceType.set('standalone');
         this.resetStandaloneEntries();
-        await this.loadStandaloneEditRaces();
       }
     } catch (err) {
       this.error.set(
@@ -422,7 +423,6 @@ export class LogRaceComponent implements OnInit {
         await this.loadChampionshipEntries(this.championshipId());
       } else {
         this.resetStandaloneEntries();
-        await this.loadStandaloneEditRaces();
       }
     } catch (err) {
       this.error.set(
@@ -586,20 +586,6 @@ export class LogRaceComponent implements OnInit {
     await this.hydrateRace(race);
   }
 
-  async onStandaloneEditChange(id: string): Promise<void> {
-    if (!id) {
-      this.editingCompleted.set(false);
-      this.raceId.set(null);
-      this.savedRace.set(null);
-      this.finishRows.set([]);
-      this.resetStandaloneEntries();
-      return;
-    }
-    const race = this.standaloneEditRaces().find((r) => r.id === id);
-    if (!race) return;
-    await this.hydrateRace(race);
-  }
-
   private assertChampionshipEditable(): void {
     const championship = this.selectedChampionship();
     if (
@@ -702,25 +688,12 @@ export class LogRaceComponent implements OnInit {
       this.trackId.set(planned[0].trackId ?? '');
       this.editingCompleted.set(false);
       this.raceId.set(null);
-    } else if (editable[0]) {
-      this.plannedRaceId.set(editable[0].id);
-      await this.hydrateRace(editable[0]);
+    } else {
+      this.plannedRaceId.set('');
+      this.trackId.set('');
+      this.editingCompleted.set(false);
+      this.raceId.set(null);
     }
-  }
-
-  private async loadStandaloneEditRaces(): Promise<void> {
-    const recent = await this.racesService.listRecent(40);
-    this.standaloneEditRaces.set(
-      recent.filter(
-        (r) =>
-          r.raceType === 'standalone' &&
-          r.status !== 'cancelled' &&
-          (r.status === 'completed' ||
-            r.status === 'pre_race' ||
-            r.status === 'in_race' ||
-            r.status === 'post_race')
-      )
-    );
   }
 
   addEntryRow(): void {
@@ -1058,9 +1031,24 @@ export class LogRaceComponent implements OnInit {
 
   selectEventType(type: TelemetryEventType): void {
     this.liveEventType.set(type);
-    if (!CORNER_EVENT_TYPES.includes(type)) {
+    if (type !== 'corner_attempt') {
       this.liveCornerOrder.set(null);
     }
+    if (type !== 'slipstream_overtake') {
+      this.liveTargetDriverId.set('');
+    }
+    if (type !== 'fastest_turn' && type !== 'corner_attempt') {
+      this.liveValue.set(null);
+    }
+  }
+
+  setLiveValue(raw: number | string | null): void {
+    if (raw === null || raw === '') {
+      this.liveValue.set(null);
+      return;
+    }
+    const n = typeof raw === 'number' ? raw : Number(raw);
+    this.liveValue.set(Number.isFinite(n) ? n : null);
   }
 
   cornerName(order?: number): string {
@@ -1088,11 +1076,43 @@ export class LogRaceComponent implements OnInit {
       this.error.set(this.i18n.t('telemetry.errorCorner'));
       return;
     }
+    const value = this.liveValue();
+    if (this.needsValue() && (value === null || Number.isNaN(value))) {
+      this.error.set(this.i18n.t('telemetry.errorValue'));
+      return;
+    }
+    const targetDriverId = this.liveTargetDriverId();
+    if (this.needsTarget()) {
+      if (!targetDriverId) {
+        this.error.set(this.i18n.t('telemetry.errorTarget'));
+        return;
+      }
+      if (targetDriverId === driverId) {
+        this.error.set(this.i18n.t('telemetry.errorTargetSelf'));
+        return;
+      }
+    }
+
+    let maxSpeed: number | undefined;
+    if (type === 'corner_attempt' && cornerOrder !== null) {
+      maxSpeed = this.selectedTrack()?.corners?.find(
+        (c) => c.order === cornerOrder
+      )?.maxSpeed;
+      if (maxSpeed === undefined) {
+        this.error.set(this.i18n.t('telemetry.errorCorner'));
+        return;
+      }
+    }
+
     const event: TelemetryEvent = {
       id: crypto.randomUUID(),
       driverId,
       type,
-      cornerOrder: this.needsCorner() ? cornerOrder ?? undefined : undefined,
+      value: this.needsValue() ? (value ?? undefined) : undefined,
+      cornerOrder: this.needsCorner() ? (cornerOrder ?? undefined) : undefined,
+      maxSpeed,
+      outcome: type === 'corner_attempt' ? this.liveCornerOutcome() : undefined,
+      targetDriverId: this.needsTarget() ? targetDriverId : undefined,
       createdAt: new Date().toISOString(),
     };
     this.telemetry.update((list) => [...list, event]);
