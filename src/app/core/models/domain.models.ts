@@ -69,11 +69,32 @@ export type GarageUpgradeSet =
   | 'rocky_roads'
   | 'homebrew';
 
+export type GarageUpgradeTier = 'regular' | 'advanced';
+
+export type GarageUpgradeModifierTiming =
+  | 'reveal_and_move'
+  | 'reaction'
+  | 'discard_refill'
+  | 'passive';
+
+export interface GarageUpgradeModifier {
+  type: string;
+  required: boolean;
+  timing: GarageUpgradeModifierTiming;
+  value?: number | null;
+}
+
 export interface GarageUpgrade {
   id: string;
   name: string;
-  description: string;
   set: GarageUpgradeSet;
+  tier: GarageUpgradeTier;
+  speedSummary?: string | null;
+  speedOptions: number[];
+  tags: string[];
+  summary: string;
+  ruleText: string;
+  modifiers: GarageUpgradeModifier[];
 }
 
 export interface Driver {

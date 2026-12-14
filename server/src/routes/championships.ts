@@ -76,11 +76,16 @@ championshipsRouter.delete('/:id/entries/:entryId',requireWrite,async(req,res)=>
 championshipsRouter.put('/:id/entries/:entryId/upgrades',requireWrite,async(req,res)=>{
   const ids=z.object({garageUpgradeIds:z.array(z.string().uuid())}).parse(req.body).garageUpgradeIds;
   const entry=await transaction(async c=>{
-    const ch=(await c.query('select is_active,finished_at from championships where id=$1',[req.params.id])).rows[0];
+    const ch=(await c.query('select is_active,finished_at,use_garage from championships where id=$1',[req.params.id])).rows[0];
     if(!ch)throw httpError(404,'Championship not found.');
     if(!ch.is_active||ch.finished_at)throw httpError(400,'Garage upgrades are locked once a championship is finalized.');
-    if(!(await c.query('select 1 from championship_entries where id=$1 and championship_id=$2',[req.params.entryId,req.params.id])).rowCount)throw httpError(404,'Championship entry not found.');
-    await replaceUpgrades(c,String(req.params.entryId),ids);
+    const entryRow=(await c.query('select driver_id from championship_entries where id=$1 and championship_id=$2',[req.params.entryId,req.params.id])).rows[0];
+    if(!entryRow)throw httpError(404,'Championship entry not found.');
+    const driver=(await c.query('select is_legend from drivers where id=$1',[entryRow.driver_id])).rows[0];
+    if((driver?.is_legend||!ch.use_garage)&&ids.length){
+      throw httpError(400,'Garage upgrades are only available to human drivers in garage championships.');
+    }
+    await replaceUpgrades(c,String(req.params.entryId),driver?.is_legend||!ch.use_garage?[]:ids);
     return entryWithUpgrades(c,String(req.params.entryId));
   });
   res.json(entry);

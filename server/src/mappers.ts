@@ -3,6 +3,52 @@ export type Row = Record<string, unknown>;
 const optional = (value: unknown) =>
   value === null || value === undefined ? undefined : String(value);
 
+const SETS = [
+  'basegame',
+  'heavy_rain',
+  'tunnel_vision',
+  'rocky_roads',
+  'homebrew',
+] as const;
+
+const TIERS = ['regular', 'advanced'] as const;
+const TIMINGS = [
+  'reveal_and_move',
+  'reaction',
+  'discard_refill',
+  'passive',
+] as const;
+
+function asNumberArray(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((n) => Number(n)).filter((n) => Number.isFinite(n));
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((t) => String(t).trim()).filter(Boolean);
+}
+
+function asModifiers(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.map((raw) => {
+    const m = (raw ?? {}) as Row;
+    const numeric =
+      m['value'] === null || m['value'] === undefined || m['value'] === ''
+        ? null
+        : Number(m['value']);
+    const timing = TIMINGS.includes(m['timing'] as (typeof TIMINGS)[number])
+      ? (m['timing'] as (typeof TIMINGS)[number])
+      : 'reaction';
+    return {
+      type: String(m['type'] ?? 'unknown'),
+      required: Boolean(m['required']),
+      timing,
+      value: Number.isFinite(numeric as number) ? (numeric as number) : null,
+    };
+  });
+}
+
 export const mapCar = (r: Row) => ({
   id: String(r.id), name: String(r.name), colorKey: String(r.color_key),
   colorHex: String(r.color_hex),
@@ -27,10 +73,32 @@ export const mapChampionshipEntry = (r: Row, garageUpgradeIds: string[] = []) =>
   abbreviation: String(r.abbreviation),
   garageUpgradeIds,
 });
-export const mapGarageUpgrade = (r: Row) => ({
-  id: String(r.id), name: String(r.name), description: String(r.description ?? ''),
-  set: String(r.set ?? 'basegame'),
-});
+export const mapGarageUpgrade = (r: Row) => {
+  const legacyText = String(
+    r.rule_text ?? r.ruleText ?? r.description ?? r.effect ?? '',
+  );
+  const summary = String(r.summary ?? legacyText);
+  const speedSummaryRaw = r.speed_summary ?? r.speedSummary;
+  return {
+    id: String(r.id),
+    name: String(r.name ?? ''),
+    set: SETS.includes(r.set as (typeof SETS)[number])
+      ? String(r.set)
+      : 'basegame',
+    tier: TIERS.includes(r.tier as (typeof TIERS)[number])
+      ? String(r.tier)
+      : 'regular',
+    speedSummary:
+      speedSummaryRaw === null || speedSummaryRaw === undefined
+        ? null
+        : String(speedSummaryRaw),
+    speedOptions: asNumberArray(r.speed_options ?? r.speedOptions),
+    tags: asStringArray(r.tags),
+    summary,
+    ruleText: legacyText || summary,
+    modifiers: asModifiers(r.modifiers),
+  };
+};
 export const mapTrack = (r: Row) => ({
   id: String(r.id), name: String(r.name), country: String(r.country),
   lengthSpaces: r.length_spaces == null ? undefined : Number(r.length_spaces),

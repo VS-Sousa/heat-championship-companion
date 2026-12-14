@@ -1,0 +1,170 @@
+[
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+    "name": "Performance Tires",
+    "set": "basegame",
+    "tier": "regular",
+    "speedSummary": "1..3",
+    "speedOptions": [1, 2, 3],
+    "tags": ["tires", "reacao", "resfriamento", "opcional"],
+    "summary": "Velocidade 1–3. Na reação: Resfriamento 1 (opcional).",
+    "ruleText": "Jogue para avançar 1, 2 ou 3. Na etapa de Reação, pode ativar Resfriamento 1 (devolver até 1 carta de Aquecimento da mão para o Motor).",
+    "modifiers": [
+      { "type": "cool_down", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02",
+    "name": "Brake Upgrade",
+    "set": "basegame",
+    "tier": "regular",
+    "speedSummary": "2..4",
+    "speedOptions": [2, 3, 4],
+    "tags": ["brakes", "revelar", "limite_velocidade", "obrigatorio"],
+    "summary": "Velocidade 2–4. Ajuste de limite −1 ao cruzar curvas neste turno.",
+    "ruleText": "Jogue para avançar 2, 3 ou 4. Custo obrigatório na Reação: Ajuste de Limite de Velocidade −1 ao cruzar linhas de curva neste turno.",
+    "modifiers": [
+      { "type": "speed_limit", "required": true, "timing": "reaction", "value": -1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03",
+    "name": "Cooling System",
+    "set": "basegame",
+    "tier": "regular",
+    "speedSummary": "1..2",
+    "speedOptions": [1, 2],
+    "tags": ["cooling", "reacao", "resfriamento", "opcional"],
+    "summary": "Velocidade 1–2. Resfriamento 2 na reação.",
+    "ruleText": "Jogue para avançar 1 ou 2. Na Reação, pode ativar Resfriamento 2.",
+    "modifiers": [
+      { "type": "cool_down", "required": false, "timing": "reaction", "value": 2 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa04",
+    "name": "Extra Heat Cards",
+    "set": "basegame",
+    "tier": "regular",
+    "speedSummary": null,
+    "speedOptions": [],
+    "tags": ["extra_heat", "aquecimento", "passive"],
+    "summary": "Adiciona cartas de Aquecimento extras ao baralho (começam na compra).",
+    "ruleText": "Cartas de Aquecimento extras. Como toda melhoria, começam no Baralho de Compra (nunca no Motor).",
+    "modifiers": []
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa05",
+    "name": "Turbocharger",
+    "set": "basegame",
+    "tier": "advanced",
+    "speedSummary": "4..6",
+    "speedOptions": [4, 5, 6],
+    "tags": ["turbo", "reacao", "aquecimento", "obrigatorio", "acelerar"],
+    "summary": "Velocidade 4–6. Paga Aquecimento 2; pode usar + Acelerar.",
+    "ruleText": "Jogue para avançar 4, 5 ou 6. Custo obrigatório: Aquecimento 2. Opcional: + Acelerar (cada símbolo + usado aumenta a Velocidade em 1 para a verificação de curva).",
+    "modifiers": [
+      { "type": "heat", "required": true, "timing": "reaction", "value": 2 },
+      { "type": "accelerate_plus", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa06",
+    "name": "Rear Wing",
+    "set": "basegame",
+    "tier": "advanced",
+    "speedSummary": "3",
+    "speedOptions": [3],
+    "tags": ["aero", "reacao", "vacuo", "opcional"],
+    "summary": "Velocidade 3. Impulso de Vácuo +2 na etapa 6.",
+    "ruleText": "Jogue para avançar 3. Na Reação, pode ativar Impulso de Vácuo 2 (aumenta em 2 os espaços de vácuo na etapa 6).",
+    "modifiers": [
+      { "type": "slipstream_boost", "required": false, "timing": "reaction", "value": 2 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa07",
+    "name": "4x4 Drive",
+    "set": "rocky_roads",
+    "tier": "regular",
+    "speedSummary": "2..3",
+    "speedOptions": [2, 3],
+    "tags": ["4x4", "reacao", "sucatear", "obrigatorio"],
+    "summary": "Velocidade 2–3. Sucatear 1 (obrigatório).",
+    "ruleText": "Jogue para avançar 2 ou 3. Custo obrigatório: Sucatear 1 (descarte 1 carta do topo do Baralho de Compra).",
+    "modifiers": [
+      { "type": "scrap", "required": true, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa08",
+    "name": "Wet Weather Tires",
+    "set": "heavy_rain",
+    "tier": "regular",
+    "speedSummary": "1..4",
+    "speedOptions": [1, 2, 3, 4],
+    "tags": ["tires", "reacao", "estresse", "opcional"],
+    "summary": "Velocidade 1–4. Reduzir Estresse 1 na reação.",
+    "ruleText": "Jogue para avançar 1 a 4. Na Reação, pode descartar até 1 carta de Estresse da mão.",
+    "modifiers": [
+      { "type": "reduce_stress", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa09",
+    "name": "Tunnel Lights",
+    "set": "tunnel_vision",
+    "tier": "advanced",
+    "speedSummary": "2..5",
+    "speedOptions": [2, 3, 4, 5],
+    "tags": ["chassis", "reacao", "renovar", "opcional"],
+    "summary": "Velocidade 2–5. Renovar: volta ao topo da compra em vez de descartar.",
+    "ruleText": "Jogue para avançar 2 a 5. Na Reação, pode ativar Renovar (coloque esta carta no topo do Baralho de Compra em vez de descartá-la na etapa 9).",
+    "modifiers": [
+      { "type": "renew", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa10",
+    "name": "Scrapyard Special",
+    "set": "homebrew",
+    "tier": "advanced",
+    "speedSummary": "1..3",
+    "speedOptions": [1, 2, 3],
+    "tags": ["homebrew", "reacao", "recuperar", "opcional"],
+    "summary": "Velocidade 1–3. Recuperar 1 carta do descarte para o baralho.",
+    "ruleText": "Jogue para avançar 1, 2 ou 3. Na Reação, pode olhar a Pilha de Descarte, escolher até 1 carta e embaralhá-la no Baralho de Compra.",
+    "modifiers": [
+      { "type": "recover", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa11",
+    "name": "Throttle Pedal",
+    "set": "basegame",
+    "tier": "advanced",
+    "speedSummary": "+",
+    "speedOptions": [],
+    "tags": ["throttle", "revelar", "plus", "acelerar"],
+    "summary": "Resolve + no revelar; pode Acelerar na reação.",
+    "ruleText": "Ao revelar, resolva símbolos + primeiro (vire cartas até achar Básica e some o valor). Na Reação, pode usar + Acelerar.",
+    "modifiers": [
+      { "type": "plus_resolve", "required": true, "timing": "reveal_and_move", "value": null },
+      { "type": "accelerate_plus", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  },
+  {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa12",
+    "name": "Suspension Kit",
+    "set": "basegame",
+    "tier": "regular",
+    "speedSummary": "3..4",
+    "speedOptions": [3, 4],
+    "tags": ["suspension", "reacao", "jogada_direta", "opcional"],
+    "summary": "Velocidade 3–4. Jogada Direta: jogue outra carta da mão na reação.",
+    "ruleText": "Jogue para avançar 3 ou 4. Na Reação, pode ativar Jogada Direta (jogar uma carta da mão como se tivesse sido revelada na etapa 3).",
+    "modifiers": [
+      { "type": "direct_play", "required": false, "timing": "reaction", "value": 1 }
+    ]
+  }
+]

@@ -10,6 +10,7 @@ import {
   GarageUpgrade,
   Race,
   RaceEntry,
+  RaceStatus,
   ScoringSystem,
   StandingRow,
   CornerAttemptOutcome,
@@ -362,15 +363,10 @@ export class LogRaceComponent implements OnInit {
     if (!race || race.raceType !== 'standalone') {
       throw new Error(this.i18n.t('logRace.errorPlanned'));
     }
+    this.assertRaceNotCancelled(race);
     this.raceType.set('standalone');
     await this.hydrateRace(race);
-    if (race.status === 'completed') {
-      this.step.set(3);
-    } else if (race.status === 'in_race' || race.status === 'post_race') {
-      this.step.set(race.status === 'in_race' ? 2 : 3);
-    } else {
-      this.step.set(1);
-    }
+    this.step.set(this.stepForRaceStatus(race.status));
   }
 
   /** Deep-link from championship detail: hydrate a specific race for edit. */
@@ -398,8 +394,47 @@ export class LogRaceComponent implements OnInit {
     if (!race || race.championshipId !== championship.id) {
       throw new Error(this.i18n.t('logRace.errorPlanned'));
     }
+    this.assertRaceNotCancelled(race);
     this.plannedRaceId.set(race.id);
     await this.hydrateRace(race);
+    this.step.set(this.stepForRaceStatus(race.status));
+  }
+
+  private stepForRaceStatus(status: RaceStatus): WizardStep {
+    if (status === 'completed' || status === 'post_race') return 3;
+    if (status === 'in_race') return 2;
+    return 1;
+  }
+
+  private assertRaceNotCancelled(race: Race | null | undefined): void {
+    if (race?.status === 'cancelled') {
+      throw new Error(this.i18n.t('logRace.errorCancelled'));
+    }
+  }
+
+  /** Max wizard step unlocked by the current race persistence state. */
+  private maxUnlockedStep(): WizardStep {
+    const status = this.savedRace()?.status;
+    if (!status || status === 'planned' || status === 'pre_race') return 1;
+    if (status === 'in_race') return 2;
+    if (status === 'post_race' || status === 'completed') return 3;
+    return 1;
+  }
+
+  canGoToStep(target: WizardStep): boolean {
+    if (this.saving()) return false;
+    if (this.savedRace()?.status === 'cancelled') return false;
+    const unlocked = Math.max(this.maxUnlockedStep(), this.step()) as WizardStep;
+    return target <= unlocked;
+  }
+
+  goToStep(target: WizardStep): void {
+    if (!this.canGoToStep(target) || target === this.step()) return;
+    this.error.set(null);
+    if (target === 3 && this.finishRows().length === 0) {
+      this.seedFinishRowsFromEntries();
+    }
+    this.step.set(target);
   }
 
   // ---------------------------------------------------------------- step 1
@@ -450,17 +485,16 @@ export class LogRaceComponent implements OnInit {
         : race.name?.trim() ||
           race.abbreviation?.trim() ||
           race.id.slice(0, 8);
-    const statusKey =
-      race.status === 'planned'
-        ? 'championships.statusPlanned'
-        : race.status === 'completed'
-          ? 'championships.statusCompleted'
-          : race.status === 'cancelled'
-            ? 'championships.statusCancelled'
-            : null;
-    const status = statusKey
-      ? this.i18n.t(statusKey)
-      : race.status;
+    const statusKeyByStatus: Partial<Record<RaceStatus, string>> = {
+      planned: 'championships.statusPlanned',
+      pre_race: 'championships.statusPreRace',
+      in_race: 'championships.statusInRace',
+      post_race: 'championships.statusPostRace',
+      completed: 'championships.statusCompleted',
+      cancelled: 'championships.statusCancelled',
+    };
+    const statusKey = statusKeyByStatus[race.status];
+    const status = statusKey ? this.i18n.t(statusKey) : race.status;
     return `${round} · ${status}`;
   }
 
@@ -557,6 +591,16 @@ export class LogRaceComponent implements OnInit {
     return this.upgrades().find((u) => u.id === id)?.name ?? id;
   }
 
+  isLegendDriver(driverId: string): boolean {
+    return !!this.drivers().find((d) => d.id === driverId)?.isLegend;
+  }
+
+  /** Legends never carry garage upgrades (rules + UI). */
+  private loadoutForDriver(driverId: string, loadout: string[]): string[] {
+    if (!this.useGarage() || this.isLegendDriver(driverId)) return [];
+    return [...loadout];
+  }
+
   async onPlannedRaceChange(id: string): Promise<void> {
     this.plannedRaceId.set(id);
     const race =
@@ -575,9 +619,11 @@ export class LogRaceComponent implements OnInit {
       if (race.name) this.raceName = race.name;
       if (race.abbreviation) this.raceAbbreviation = race.abbreviation;
       await this.loadChampionshipEntries(this.championshipId());
+      this.step.set(1);
       return;
     }
     await this.hydrateRace(race);
+    this.step.set(this.stepForRaceStatus(race.status));
   }
 
   private assertChampionshipEditable(): void {
@@ -592,6 +638,7 @@ export class LogRaceComponent implements OnInit {
   }
 
   private async hydrateRace(race: Race): Promise<void> {
+    this.assertRaceNotCancelled(race);
     if (race.championshipId) {
       const championship =
         this.championships().find((c) => c.id === race.championshipId) ??
@@ -628,7 +675,7 @@ export class LogRaceComponent implements OnInit {
             driverId: e.driverId,
             carId: e.carId,
             gridPosition: e.gridPosition,
-            loadout: [...(e.loadout ?? [])],
+            loadout: driver?.isLegend ? [] : [...(e.loadout ?? [])],
             carLocked: this.isChampionshipMode() || !!driver?.isLegend,
             number: e.number ?? champ?.number ?? null,
             abbreviation: e.abbreviation ?? champ?.abbreviation ?? '',
@@ -645,17 +692,40 @@ export class LogRaceComponent implements OnInit {
           driverId: r.driverId,
           carId: r.carId,
           gridPosition: r.gridPosition,
-          loadout: [...(r.loadout ?? [])],
+          loadout: this.isLegendDriver(r.driverId) ? [] : [...(r.loadout ?? [])],
           gapTurns: r.gapTurns ?? 0,
         }))
       );
       this.driverOfDayId.set(
         results.find((r) => r.driverOfTheDay)?.driverId ?? ''
       );
+    } else if (race.status === 'post_race') {
+      this.seedFinishRowsFromEntries();
+      this.driverOfDayId.set('');
     } else {
       this.finishRows.set([]);
       this.driverOfDayId.set('');
     }
+  }
+
+  private seedFinishRowsFromEntries(): void {
+    const prior = this.finishRows();
+    const priorByDriver = new Map(prior.map((r) => [r.driverId, r]));
+    const entries = [...this.entries()].sort(
+      (a, b) => a.gridPosition - b.gridPosition
+    );
+    this.finishRows.set(
+      entries.map((e) => {
+        const existing = priorByDriver.get(e.driverId);
+        return {
+          driverId: e.driverId,
+          carId: e.carId,
+          gridPosition: Number(e.gridPosition),
+          loadout: this.loadoutForDriver(e.driverId, e.loadout),
+          gapTurns: existing?.gapTurns ?? 0,
+        };
+      })
+    );
   }
 
   private async loadPlanned(championshipId: string): Promise<void> {
@@ -736,6 +806,7 @@ export class LogRaceComponent implements OnInit {
             carLocked: true,
             number: favoriteNumber,
             abbreviation: favoriteAbbreviation,
+            loadout: [],
           };
         }
         const favorite = driver?.favoriteCarId ?? '';
@@ -838,6 +909,8 @@ export class LogRaceComponent implements OnInit {
   }
 
   toggleLoadout(index: number, upgradeId: string, checked: boolean): void {
+    const current = this.entries()[index];
+    if (!current || this.isLegendDriver(current.driverId)) return;
     this.entries.update((rows) =>
       rows.map((row, i) => {
         if (i !== index) return row;
@@ -937,7 +1010,7 @@ export class LogRaceComponent implements OnInit {
     }
   }
 
-  /** Step 1 → save pre-race, start live, go to step 2. */
+  /** Step 1 → save setup and advance to live (or resume without resetting stage). */
   async saveAndContinue(): Promise<void> {
     this.error.set(null);
     this.success.set(null);
@@ -959,13 +1032,15 @@ export class LogRaceComponent implements OnInit {
               abbreviation: row.abbreviation.trim().toUpperCase(),
             }),
         gridPosition: Number(row.gridPosition),
-        loadout: useGarage ? row.loadout : [],
+        loadout: this.loadoutForDriver(row.driverId, useGarage ? row.loadout : []),
       }));
 
+      const raceId =
+        this.raceId() ??
+        (championshipMode ? this.plannedRaceId() || undefined : undefined);
+
       const setupPayload = {
-        raceId:
-          this.raceId() ??
-          (championshipMode ? this.plannedRaceId() || undefined : undefined),
+        raceId,
         championshipId: championshipMode ? this.championshipId() : undefined,
         trackId: this.trackId(),
         reverseDirection: this.reverseDirection(),
@@ -985,7 +1060,18 @@ export class LogRaceComponent implements OnInit {
         entries,
       };
 
-      if (this.editingCompleted()) {
+      const existing =
+        this.savedRace() ??
+        (raceId ? await this.racesService.getRace(raceId) : null);
+      this.assertRaceNotCancelled(existing);
+
+      const alreadyLive =
+        existing?.status === 'in_race' ||
+        existing?.status === 'post_race' ||
+        existing?.status === 'completed' ||
+        this.editingCompleted();
+
+      if (alreadyLive) {
         if (!setupPayload.raceId) {
           throw new Error(this.i18n.t('logRace.errorPlanned'));
         }
@@ -995,6 +1081,7 @@ export class LogRaceComponent implements OnInit {
         });
         this.raceId.set(updated.id);
         this.savedRace.set(updated);
+        this.editingCompleted.set(updated.status === 'completed');
         this.telemetry.set(updated.telemetry ?? this.telemetry());
         this.liveDriverId.set('');
         this.liveCornerOrder.set(null);
@@ -1172,23 +1259,7 @@ export class LogRaceComponent implements OnInit {
       if (!race) throw new Error('Race not found.');
       this.savedRace.set(race);
 
-      const prior = this.finishRows();
-      const priorByDriver = new Map(prior.map((r) => [r.driverId, r]));
-      const entries = [...this.entries()].sort(
-        (a, b) => a.gridPosition - b.gridPosition
-      );
-      this.finishRows.set(
-        entries.map((e) => {
-          const existing = priorByDriver.get(e.driverId);
-          return {
-            driverId: e.driverId,
-            carId: e.carId,
-            gridPosition: Number(e.gridPosition),
-            loadout: this.useGarage() ? e.loadout : [],
-            gapTurns: existing?.gapTurns ?? 0,
-          };
-        })
-      );
+      this.seedFinishRowsFromEntries();
       if (!this.editingCompleted()) {
         this.driverOfDayId.set('');
       }
@@ -1203,8 +1274,11 @@ export class LogRaceComponent implements OnInit {
   }
 
   backToPreRace(): void {
-    this.error.set(null);
-    this.step.set(1);
+    this.goToStep(1);
+  }
+
+  backToLive(): void {
+    this.goToStep(2);
   }
 
   // ---------------------------------------------------------------- step 3
@@ -1264,7 +1338,7 @@ export class LogRaceComponent implements OnInit {
         pointsAwarded: this.pointsPreview(row, i),
         gapTurns: Number(row.gapTurns) || 0,
         driverOfTheDay: this.driverOfDayId() === row.driverId,
-        loadout: row.loadout,
+        loadout: this.loadoutForDriver(row.driverId, row.loadout),
       }));
       this.racesService.validateResults(payload);
       await this.racesService.completePostRace({ raceId, results: payload });

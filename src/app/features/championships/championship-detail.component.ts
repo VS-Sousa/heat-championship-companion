@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,8 @@ import {
   ConstructorStandingRow,
   Driver,
   GarageUpgrade,
+  GarageUpgradeSet,
+  GarageUpgradeTier,
   Race,
   RaceResultDetailRow,
   SeriesChampionRow,
@@ -32,6 +35,11 @@ import {
 import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
+import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import {
+  GARAGE_SETS,
+  GARAGE_TIERS,
+} from '../garage-upgrades/garage-upgrades.component';
 
 type StandingsView = 'table' | 'chart';
 type StandingsTab = 'drivers' | 'constructors';
@@ -69,12 +77,14 @@ interface ChartLayout {
   selector: 'app-championship-detail',
   standalone: true,
   imports: [
+    NgClass,
     RouterLink,
     FormsModule,
     TranslatePipe,
     TrackRaffleModalComponent,
     SearchableSelectComponent,
     BadgeLeadersPanelComponent,
+    DialogEscDirective,
   ],
   templateUrl: './championship-detail.component.html',
   styleUrl: './championship-detail.component.css',
@@ -125,6 +135,15 @@ export class ChampionshipDetailComponent implements OnInit {
   readonly entryNumber = signal<number | null>(null);
   readonly entryAbbreviation = signal('');
   readonly editingEntryId = signal<string | null>(null);
+
+  readonly garagePickerEntryId = signal<string | null>(null);
+  readonly garagePickerDraftIds = signal<string[]>([]);
+  readonly garagePickerSaving = signal(false);
+  readonly garagePickerSearch = signal('');
+  readonly garagePickerSet = signal<GarageUpgradeSet | ''>('');
+  readonly garagePickerTier = signal<GarageUpgradeTier | ''>('');
+  readonly garageSets = GARAGE_SETS;
+  readonly garageTiers = GARAGE_TIERS;
 
   /** Host-only edits while the championship is still open. */
   readonly canEditEntries = computed(() => {
@@ -449,27 +468,119 @@ export class ChampionshipDetailComponent implements OnInit {
     }
   }
 
-  hasUpgrade(entry: ChampionshipEntry, upgradeId: string): boolean {
-    return (entry.garageUpgradeIds ?? []).includes(upgradeId);
+  upgradeName(id: string): string {
+    return this.upgrades().find((u) => u.id === id)?.name ?? id;
   }
 
-  async toggleEntryUpgrade(
-    entry: ChampionshipEntry,
-    upgradeId: string,
-    input: HTMLInputElement
-  ): Promise<void> {
-    const checked = input.checked;
+  entryUpgrades(entry: ChampionshipEntry): GarageUpgrade[] {
+    const ids = entry.garageUpgradeIds ?? [];
+    const byId = new Map(this.upgrades().map((u) => [u.id, u]));
+    return ids
+      .map((id) => byId.get(id))
+      .filter((u): u is GarageUpgrade => !!u);
+  }
+
+  readonly garagePickerFiltered = computed(() => {
+    const q = this.garagePickerSearch().trim().toLowerCase();
+    const set = this.garagePickerSet();
+    const tier = this.garagePickerTier();
+    return this.upgrades().filter((u) => {
+      if (set && u.set !== set) return false;
+      if (tier && u.tier !== tier) return false;
+      if (!q) return true;
+      const hay = [u.name, u.summary, u.ruleText, ...u.tags]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  });
+
+  openGaragePicker(entry: ChampionshipEntry): void {
+    if (!this.canEditEntries() || this.isLegendDriver(entry.driverId)) return;
+    this.garagePickerEntryId.set(entry.id);
+    this.garagePickerDraftIds.set([...(entry.garageUpgradeIds ?? [])]);
+    this.garagePickerSearch.set('');
+    this.garagePickerSet.set('');
+    this.garagePickerTier.set('');
+    this.entryError.set(null);
+  }
+
+  closeGaragePicker(): void {
+    if (this.garagePickerSaving()) return;
+    this.garagePickerEntryId.set(null);
+    this.garagePickerDraftIds.set([]);
+    this.garagePickerSearch.set('');
+    this.garagePickerSet.set('');
+    this.garagePickerTier.set('');
+  }
+
+  private resetGaragePickerState(): void {
+    this.garagePickerEntryId.set(null);
+    this.garagePickerDraftIds.set([]);
+    this.garagePickerSearch.set('');
+    this.garagePickerSet.set('');
+    this.garagePickerTier.set('');
+  }
+
+  isDraftUpgradeSelected(upgradeId: string): boolean {
+    return this.garagePickerDraftIds().includes(upgradeId);
+  }
+
+  toggleDraftUpgrade(upgradeId: string, checked: boolean): void {
+    this.garagePickerDraftIds.update((ids) => {
+      if (checked) {
+        return ids.includes(upgradeId) ? ids : [...ids, upgradeId];
+      }
+      return ids.filter((id) => id !== upgradeId);
+    });
+  }
+
+  async applyGaragePicker(): Promise<void> {
     const c = this.championship();
-    if (!c || !this.canEditEntries()) {
-      input.checked = !checked;
+    const entryId = this.garagePickerEntryId();
+    const entry = this.entries().find((e) => e.id === entryId);
+    if (
+      !c ||
+      !entryId ||
+      !entry ||
+      this.isLegendDriver(entry.driverId) ||
+      !this.canEditEntries() ||
+      this.garagePickerSaving()
+    ) {
       return;
     }
-    const current = entry.garageUpgradeIds ?? [];
-    const next = checked
-      ? current.includes(upgradeId)
-        ? current
-        : [...current, upgradeId]
-      : current.filter((id) => id !== upgradeId);
+    this.garagePickerSaving.set(true);
+    this.entryError.set(null);
+    try {
+      const updated = await this.championshipsService.setEntryUpgrades(
+        c.id,
+        entryId,
+        this.garagePickerDraftIds()
+      );
+      this.entries.update((list) =>
+        list.map((e) => (e.id === updated.id ? updated : e))
+      );
+      this.resetGaragePickerState();
+    } catch (err) {
+      this.entryError.set(
+        err instanceof Error
+          ? err.message
+          : this.i18n.t('championships.entryGarageSaveFailed')
+      );
+    } finally {
+      this.garagePickerSaving.set(false);
+    }
+  }
+
+  async removeEntryUpgrade(
+    entry: ChampionshipEntry,
+    upgradeId: string
+  ): Promise<void> {
+    const c = this.championship();
+    if (!c || !this.canEditEntries() || this.isLegendDriver(entry.driverId)) {
+      return;
+    }
+    const next = (entry.garageUpgradeIds ?? []).filter((id) => id !== upgradeId);
     this.entryError.set(null);
     try {
       const updated = await this.championshipsService.setEntryUpgrades(
@@ -482,9 +593,10 @@ export class ChampionshipDetailComponent implements OnInit {
       );
     } catch (err) {
       this.entryError.set(
-        err instanceof Error ? err.message : 'Failed to save upgrades.'
+        err instanceof Error
+          ? err.message
+          : this.i18n.t('championships.entryGarageSaveFailed')
       );
-      input.checked = !checked;
     }
   }
 

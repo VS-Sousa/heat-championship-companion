@@ -1,3 +1,4 @@
+import { GARAGE_UPGRADE_SEED } from '../../garage-upgrades.seed';
 import { PreviewDb } from './preview-store';
 
 const CAR_RED = '11111111-1111-4111-8111-111111111101';
@@ -33,10 +34,7 @@ export function createPreviewSeed(): PreviewDb {
       points: [9, 6, 4, 3, 2, 1], bonusFastestLap: 0, bonusPole: 0,
       bonusDriverOfDay: 0, isBuiltin: true,
     }],
-    garageUpgrades: [{
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01', name: 'Performance Tires',
-      description: 'Improves corner consistency.', set: 'basegame',
-    }],
+    garageUpgrades: [...GARAGE_UPGRADE_SEED],
     badgeDefinitions: [
       { id: 'lead_foot', name: 'Pedal to The Metal', description: 'Highest turn speed logged in the race.', metric: 'fastest_turn' },
       { id: 'vacuum_architect', name: 'Aero Wizard', description: 'Most slipstream overtakes.', metric: 'slipstream_overtakes' },

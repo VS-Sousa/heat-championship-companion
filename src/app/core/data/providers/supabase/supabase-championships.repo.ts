@@ -506,7 +506,27 @@ export class SupabaseChampionshipsRepo implements ChampionshipsRepository {
     if (entryError) throw new Error(entryError.message);
     if (!entryRow) throw new Error('Championship entry not found.');
 
-    const uniqueIds = [...new Set(garageUpgradeIds)];
+    const { data: driverRow, error: driverError } = await client
+      .from('drivers')
+      .select('is_legend')
+      .eq('id', entryRow['driver_id'])
+      .maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+
+    // Legends never use garage upgrades (Heat rules).
+    if (
+      (driverRow?.is_legend || !championship.useGarage) &&
+      garageUpgradeIds.length
+    ) {
+      throw new Error(
+        'Garage upgrades are only available to human drivers in garage championships.'
+      );
+    }
+    const uniqueIds =
+      driverRow?.is_legend || !championship.useGarage
+        ? []
+        : [...new Set(garageUpgradeIds)];
+
     const removed = await client
       .from('championship_entry_upgrades')
       .delete()

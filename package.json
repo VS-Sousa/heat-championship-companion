@@ -9,7 +9,8 @@
     "test": "ng test",
     "server:dev": "npm run dev --prefix server",
     "server:install": "npm install --prefix server",
-    "local:up": "docker compose up --build"
+    "local:up": "docker compose up --build",
+    "seed:garage": "node scripts/seed-garage-upgrades.mjs"
   },
   "private": true,
   "dependencies": {

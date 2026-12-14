@@ -82,12 +82,18 @@ where not exists (select 1 from scoring_systems where name = 'Heat Official');
 create table if not exists garage_upgrades (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  description text not null default '',
   "set" text not null default 'basegame' check ("set" in ('basegame','heavy_rain','tunnel_vision','rocky_roads','homebrew')),
+  tier text not null default 'regular' check (tier in ('regular', 'advanced')),
+  speed_summary text,
+  speed_options jsonb not null default '[]'::jsonb,
+  tags text[] not null default '{}'::text[],
+  summary text not null default '',
+  rule_text text not null default '',
+  modifiers jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 
--- Migrate legacy garage_upgrades (category/heat_cost/effect) -> (description/set)
+-- Migrate legacy garage_upgrades shapes toward rich catalog columns.
 do $$
 begin
   if exists (select 1 from information_schema.columns where table_name = 'garage_upgrades' and column_name = 'effect') then
@@ -101,6 +107,25 @@ begin
     check ("set" in ('basegame','heavy_rain','tunnel_vision','rocky_roads','homebrew'));
   alter table garage_upgrades drop column if exists category;
   alter table garage_upgrades drop column if exists heat_cost;
+
+  alter table garage_upgrades add column if not exists tier text not null default 'regular';
+  alter table garage_upgrades drop constraint if exists garage_upgrades_tier_check;
+  alter table garage_upgrades add constraint garage_upgrades_tier_check
+    check (tier in ('regular', 'advanced'));
+  alter table garage_upgrades add column if not exists speed_summary text;
+  alter table garage_upgrades add column if not exists speed_options jsonb not null default '[]'::jsonb;
+  alter table garage_upgrades add column if not exists tags text[] not null default '{}'::text[];
+  alter table garage_upgrades add column if not exists summary text not null default '';
+  alter table garage_upgrades add column if not exists rule_text text not null default '';
+  alter table garage_upgrades add column if not exists modifiers jsonb not null default '[]'::jsonb;
+
+  if exists (select 1 from information_schema.columns where table_name = 'garage_upgrades' and column_name = 'description') then
+    update garage_upgrades
+    set
+      rule_text = coalesce(nullif(rule_text, ''), description, ''),
+      summary = coalesce(nullif(summary, ''), description, '');
+    alter table garage_upgrades drop column description;
+  end if;
 end $$;
 
 create table if not exists tracks (

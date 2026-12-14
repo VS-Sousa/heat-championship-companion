@@ -33,6 +33,21 @@ O companion não guarda dados da liga. Você sobe o banco e conecta a URL + chav
 
 Sessões expiram em 24h e ficam em `localStorage`.
 
+### Seed opcional — melhorias da garagem
+
+O catálogo oficial **não** é aplicado automaticamente. Com a tabela vazia (ou para completar IDs faltantes), rode o script manual após aplicar as migrations:
+
+```bash
+# Postgres local / Supabase connection string (PowerShell)
+$env:DATABASE_URL="postgres://USER:PASS@HOST:5432/DB"
+npm run seed:garage
+
+# Sobrescrever cartas do seed já existentes
+npm run seed:garage -- --force
+```
+
+Fonte: [`src/app/core/data/garage-upgrades.seed.json`](src/app/core/data/garage-upgrades.seed.json) (subconjunto representativo). O host continua podendo criar, editar e remover qualquer melhoria (incluindo homebrew) pela UI.
+
 ### Desenvolvimento local
 
 ```bash

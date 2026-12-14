@@ -475,27 +475,44 @@
 
               @if (showGarageUpgrades() && !isLegendDriver(entry.driverId)) {
                 <div class="mt-3">
-                  <p class="heat-label">{{ 'championships.entryGarage' | t }}</p>
-                  <div class="flex flex-wrap gap-2">
-                    @for (upgrade of upgrades(); track upgrade.id) {
-                      <label
-                        class="flex items-center gap-2 rounded-sm border px-2 py-1 text-xs uppercase tracking-[0.1em]"
-                        [class.cursor-pointer]="canEditEntries()"
-                        [class.border-heat-yellow]="hasUpgrade(entry, upgrade.id)"
-                        [class.text-heat-yellow]="hasUpgrade(entry, upgrade.id)"
-                        [class.border-heat-border]="!hasUpgrade(entry, upgrade.id)"
-                        [class.text-heat-muted]="!hasUpgrade(entry, upgrade.id)"
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p class="heat-label mb-0">{{ 'championships.entryGarage' | t }}</p>
+                    @if (canEditEntries()) {
+                      <button
+                        type="button"
+                        class="heat-btn-secondary text-sm"
+                        (click)="openGaragePicker(entry)"
+                        [disabled]="!upgrades().length"
                       >
-                        <input
-                          type="checkbox"
-                          [checked]="hasUpgrade(entry, upgrade.id)"
-                          [disabled]="!canEditEntries()"
-                          (change)="toggleEntryUpgrade(entry, upgrade.id, $any($event.target))"
-                        />
+                        {{ 'championships.entryGaragePick' | t }}
+                      </button>
+                    }
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    @for (upgrade of entryUpgrades(entry); track upgrade.id) {
+                      <span
+                        class="inline-flex items-center gap-1.5 border border-heat-yellow/50 bg-heat-yellow/10 px-2 py-1 text-xs uppercase tracking-[0.1em] text-heat-yellow"
+                      >
                         {{ upgrade.name }}
-                      </label>
+                        @if (canEditEntries()) {
+                          <button
+                            type="button"
+                            class="text-heat-yellow/80 hover:text-heat-yellow"
+                            [attr.aria-label]="('championships.entryGarageRemove' | t) + ': ' + upgrade.name"
+                            (click)="removeEntryUpgrade(entry, upgrade.id)"
+                          >
+                            ×
+                          </button>
+                        }
+                      </span>
                     } @empty {
-                      <p class="text-sm text-heat-muted">{{ 'garage.empty' | t }}</p>
+                      <p class="text-sm text-heat-muted">
+                        {{
+                          upgrades().length
+                            ? ('championships.entryGarageNone' | t)
+                            : ('garage.empty' | t)
+                        }}
+                      </p>
                     }
                   </div>
                 </div>
@@ -573,19 +590,32 @@
                   </p>
                   <span
                     class="rounded-sm px-1.5 py-0.5 text-xs uppercase tracking-widest"
-                    [class.status-planned]="race.status === 'planned'"
+                    [class.status-planned]="race.status === 'planned' || race.status === 'pre_race'"
                     [class.status-completed]="race.status === 'completed'"
                     [class.status-cancelled]="race.status === 'cancelled'"
+                    [class.text-heat-yellow]="race.status === 'in_race' || race.status === 'post_race'"
                   >
                     @switch (race.status) {
                       @case ('planned') {
                         {{ 'championships.statusPlanned' | t }}
                       }
+                      @case ('pre_race') {
+                        {{ 'championships.statusPreRace' | t }}
+                      }
+                      @case ('in_race') {
+                        {{ 'championships.statusInRace' | t }}
+                      }
+                      @case ('post_race') {
+                        {{ 'championships.statusPostRace' | t }}
+                      }
                       @case ('completed') {
                         {{ 'championships.statusCompleted' | t }}
                       }
-                      @default {
+                      @case ('cancelled') {
                         {{ 'championships.statusCancelled' | t }}
+                      }
+                      @default {
+                        {{ race.status }}
                       }
                     }
                   </span>
@@ -668,6 +698,19 @@
                           class="heat-btn-primary text-sm"
                         >
                           {{ 'nav.logRace' | t }}
+                        </a>
+                      }
+                      @if (
+                        race.status === 'pre_race' ||
+                        race.status === 'in_race' ||
+                        race.status === 'post_race'
+                      ) {
+                        <a
+                          [routerLink]="['/log-race']"
+                          [queryParams]="{ championshipId: championship()!.id, raceId: race.id }"
+                          class="heat-btn-primary text-sm"
+                        >
+                          {{ 'championships.continueRace' | t }}
                         </a>
                       }
                       @if (race.status === 'completed') {
@@ -925,4 +968,142 @@
       </div>
     </div>
   }
+}
+
+@if (garagePickerEntryId()) {
+  <div
+    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 p-4"
+    role="dialog"
+    aria-modal="true"
+    appDialogEsc
+    (appDialogEsc)="closeGaragePicker()"
+    (click)="closeGaragePicker()"
+  >
+    <div
+      class="heat-panel my-8 w-full max-w-2xl space-y-4 p-5 shadow-xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl tracking-wider">
+            {{ 'championships.entryGaragePickTitle' | t }}
+          </h2>
+          <p class="mt-1 text-sm text-heat-muted">
+            {{ 'championships.entryGaragePickHint' | t }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="heat-btn-ghost text-sm"
+          (click)="closeGaragePicker()"
+          [disabled]="garagePickerSaving()"
+        >
+          {{ 'common.close' | t }}
+        </button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div class="sm:col-span-3">
+          <label class="heat-label" for="champGuSearch">{{ 'garage.search' | t }}</label>
+          <input
+            id="champGuSearch"
+            class="heat-input"
+            type="search"
+            [ngModel]="garagePickerSearch()"
+            (ngModelChange)="garagePickerSearch.set($event)"
+            [placeholder]="'garage.searchPlaceholder' | t"
+          />
+        </div>
+        <div>
+          <label class="heat-label" for="champGuSet">{{ 'garage.set' | t }}</label>
+          <select
+            id="champGuSet"
+            class="heat-input"
+            [ngModel]="garagePickerSet()"
+            (ngModelChange)="garagePickerSet.set($event)"
+          >
+            <option value="">{{ 'garage.filterAll' | t }}</option>
+            @for (s of garageSets; track s) {
+              <option [value]="s">{{ 'garage.set.' + s | t }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="heat-label" for="champGuTier">{{ 'garage.tier' | t }}</label>
+          <select
+            id="champGuTier"
+            class="heat-input"
+            [ngModel]="garagePickerTier()"
+            (ngModelChange)="garagePickerTier.set($event)"
+          >
+            <option value="">{{ 'garage.filterAll' | t }}</option>
+            @for (tier of garageTiers; track tier) {
+              <option [value]="tier">{{ 'garage.tier.' + tier | t }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex items-end">
+          <p class="text-sm text-heat-muted">
+            {{ 'championships.entryGarageSelectedCount' | t: { count: garagePickerDraftIds().length } }}
+          </p>
+        </div>
+      </div>
+
+      <div class="max-h-[50vh] space-y-2 overflow-y-auto border border-heat-border p-3">
+        @for (upgrade of garagePickerFiltered(); track upgrade.id) {
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-sm border px-3 py-2"
+            [class.border-heat-yellow]="isDraftUpgradeSelected(upgrade.id)"
+            [class.border-heat-border]="!isDraftUpgradeSelected(upgrade.id)"
+            [ngClass]="isDraftUpgradeSelected(upgrade.id) ? 'bg-heat-yellow/5' : ''"
+          >
+            <input
+              type="checkbox"
+              class="mt-1"
+              [checked]="isDraftUpgradeSelected(upgrade.id)"
+              (change)="toggleDraftUpgrade(upgrade.id, $any($event.target).checked)"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block font-display text-base tracking-wider">{{ upgrade.name }}</span>
+              <span class="mt-0.5 block text-xs uppercase tracking-[0.14em] text-heat-muted">
+                {{ 'garage.set.' + upgrade.set | t }}
+                · {{ 'garage.tier.' + upgrade.tier | t }}
+                @if (upgrade.speedSummary) {
+                  · {{ upgrade.speedSummary }}
+                }
+              </span>
+              @if (upgrade.summary) {
+                <span class="mt-1 block text-sm text-heat-muted">{{ upgrade.summary }}</span>
+              }
+            </span>
+          </label>
+        } @empty {
+          <p class="text-sm text-heat-muted">{{ 'garage.noMatches' | t }}</p>
+        }
+      </div>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          class="heat-btn-secondary"
+          (click)="closeGaragePicker()"
+          [disabled]="garagePickerSaving()"
+        >
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="heat-btn-primary"
+          (click)="applyGaragePicker()"
+          [disabled]="garagePickerSaving()"
+        >
+          {{
+            garagePickerSaving()
+              ? ('common.saving' | t)
+              : ('championships.entryGarageApply' | t)
+          }}
+        </button>
+      </div>
+    </div>
+  </div>
 }

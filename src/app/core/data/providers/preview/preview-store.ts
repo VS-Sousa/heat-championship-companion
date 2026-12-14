@@ -12,6 +12,8 @@ import {
   RaceResult,
   Track,
 } from '../../../models/domain.models';
+import { GARAGE_UPGRADE_SEED } from '../../garage-upgrades.seed';
+import { normalizeGarageUpgrade } from '../../normalize-garage-upgrade';
 import { createPreviewSeed } from './preview-seed';
 
 export const PREVIEW_DB_KEY = 'heat_preview_db';
@@ -84,15 +86,11 @@ export class PreviewStore {
         associations: parsed.associations ?? [],
         associationMembers: parsed.associationMembers ?? [],
         scoringSystems: parsed.scoringSystems ?? [],
-        garageUpgrades: (parsed.garageUpgrades ?? []).map((u) => {
-          const legacy = u as GarageUpgrade & { effect?: string };
-          return {
-            id: legacy.id,
-            name: legacy.name,
-            description: legacy.description ?? legacy.effect ?? '',
-            set: legacy.set ?? 'basegame',
-          };
-        }),
+        garageUpgrades: mergeGarageSeed(
+          (parsed.garageUpgrades ?? []).map((u) =>
+            normalizeGarageUpgrade(u as unknown as Record<string, unknown>),
+          ),
+        ),
         badgeDefinitions: ensureShowmanDefinition(parsed.badgeDefinitions ?? []),
         badgeAwards: parsed.badgeAwards ?? [],
       };
@@ -128,4 +126,15 @@ function ensureShowmanDefinition(
       metric: 'driver_of_the_day_career',
     },
   ];
+}
+
+/** Insert missing seed catalog cards without overwriting host edits. */
+function mergeGarageSeed(existing: GarageUpgrade[]): GarageUpgrade[] {
+  const byId = new Map(existing.map((u) => [u.id, u]));
+  for (const seed of GARAGE_UPGRADE_SEED) {
+    if (!byId.has(seed.id)) byId.set(seed.id, seed);
+  }
+  return [...byId.values()].sort(
+    (a, b) => a.set.localeCompare(b.set) || a.name.localeCompare(b.name),
+  );
 }

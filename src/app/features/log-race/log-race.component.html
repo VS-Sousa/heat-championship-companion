@@ -6,18 +6,23 @@
 <!-- Wizard stepper -->
 <ol class="mb-6 grid grid-cols-3 gap-2">
   @for (s of stepLabels; track s.step) {
-    <li
-      class="rounded-sm border px-2 py-2 text-center text-xs uppercase tracking-[0.14em] sm:text-sm"
-      [ngClass]="
-        step() === s.step
-          ? 'border-heat-yellow bg-heat-yellow/15 text-heat-yellow'
-          : step() > s.step
-            ? 'border-heat-border text-heat-ink'
-            : 'border-heat-border text-heat-muted'
-      "
-      [attr.aria-current]="step() === s.step ? 'step' : null"
-    >
-      <span class="font-mono">{{ s.step }}</span> · {{ s.key | t }}
+    <li>
+      <button
+        type="button"
+        class="w-full rounded-sm border px-2 py-2 text-center text-xs uppercase tracking-[0.14em] sm:text-sm"
+        [disabled]="!canGoToStep(s.step)"
+        [ngClass]="
+          step() === s.step
+            ? 'border-heat-yellow bg-heat-yellow/15 text-heat-yellow'
+            : canGoToStep(s.step)
+              ? 'border-heat-border text-heat-ink hover:border-heat-yellow/60'
+              : 'cursor-not-allowed border-heat-border text-heat-muted opacity-50'
+        "
+        [attr.aria-current]="step() === s.step ? 'step' : null"
+        (click)="goToStep(s.step)"
+      >
+        <span class="font-mono">{{ s.step }}</span> · {{ s.key | t }}
+      </button>
     </li>
   }
 </ol>
@@ -351,7 +356,7 @@
                   }
                 </div>
 
-                @if (useGarage()) {
+                @if (useGarage() && !isLegendDriver(row.driverId)) {
                   <div class="col-span-2 md:col-span-5">
                     <p class="heat-label">{{ 'logRace.loadout' | t }}</p>
                     <div class="flex flex-wrap gap-2">
@@ -455,7 +460,7 @@
                 />
               </div>
 
-              @if (useGarage()) {
+              @if (useGarage() && !isLegendDriver(row.driverId)) {
                 <div class="col-span-2 md:col-span-7">
                   <p class="heat-label">{{ 'logRace.loadout' | t }}</p>
                   <div class="flex flex-wrap gap-2">
@@ -820,14 +825,23 @@
         }
       </section>
 
-      <button
-        type="button"
-        class="heat-btn-primary w-full sm:w-auto"
-        [disabled]="saving()"
-        (click)="submitPostRace()"
-      >
-        {{ saving() ? ('logRace.saving' | t) : ('logRace.submitPost' | t) }}
-      </button>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <button
+          type="button"
+          class="heat-btn-secondary w-full sm:w-auto"
+          (click)="backToLive()"
+        >
+          {{ 'logRace.back' | t }}
+        </button>
+        <button
+          type="button"
+          class="heat-btn-primary w-full sm:w-auto"
+          [disabled]="saving()"
+          (click)="submitPostRace()"
+        >
+          {{ saving() ? ('logRace.saving' | t) : ('logRace.submitPost' | t) }}
+        </button>
+      </div>
     </div>
   }
 }

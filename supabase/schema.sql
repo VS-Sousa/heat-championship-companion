@@ -114,8 +114,14 @@ where not exists (select 1 from public.scoring_systems where name = 'F1 Style');
 create table public.garage_upgrades (
   id uuid default gen_random_uuid() primary key,
   name text not null,
-  description text default '' not null,
   "set" text default 'basegame' not null check ("set" in ('basegame', 'heavy_rain', 'tunnel_vision', 'rocky_roads', 'homebrew')),
+  tier text default 'regular' not null check (tier in ('regular', 'advanced')),
+  speed_summary text,
+  speed_options jsonb default '[]'::jsonb not null,
+  tags text[] default '{}'::text[] not null,
+  summary text default '' not null,
+  rule_text text default '' not null,
+  modifiers jsonb default '[]'::jsonb not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 

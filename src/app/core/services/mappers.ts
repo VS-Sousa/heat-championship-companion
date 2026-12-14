@@ -15,6 +15,7 @@ import {
   Track,
   TrackCorner,
 } from '../models/domain.models';
+import { normalizeGarageUpgrade } from '../data/normalize-garage-upgrade';
 
 function parseArray(value: unknown): unknown[] {
   if (Array.isArray(value)) {
@@ -137,12 +138,7 @@ export function mapScoringSystem(
 export function mapGarageUpgrade(
   row: Record<string, unknown>,
 ): GarageUpgrade {
-  return {
-    id: String(row['id']),
-    name: String(row['name']),
-    description: String(row['description'] ?? ''),
-    set: (row['set'] as GarageUpgrade['set']) ?? 'basegame',
-  };
+  return normalizeGarageUpgrade(row);
 }
 
 export function mapBadgeDefinition(
