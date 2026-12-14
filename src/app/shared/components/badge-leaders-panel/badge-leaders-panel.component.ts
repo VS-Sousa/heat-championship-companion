@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   BadgeDefinition,
@@ -21,7 +22,7 @@ import { formatDriverName } from '../../../core/utils/driver-display';
 @Component({
   selector: 'app-badge-leaders-panel',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe],
   templateUrl: './badge-leaders-panel.component.html',
 })
 export class BadgeLeadersPanelComponent implements OnChanges {
@@ -34,7 +35,10 @@ export class BadgeLeadersPanelComponent implements OnChanges {
   @Input() seriesId?: string;
   @Input() titleKey = 'badges.leaders';
   @Input() topN = 3;
+  /** Championship detail: switch between edition and series leaders. */
+  @Input() showScopeSwitcher = false;
 
+  readonly activeScope = signal<BadgeLeadersScope>('championship');
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly rows = signal<BadgeLeadersRow[]>([]);
@@ -42,24 +46,34 @@ export class BadgeLeadersPanelComponent implements OnChanges {
   readonly driversById = signal<Record<string, Driver>>({});
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['scope'] && (!this.showScopeSwitcher || changes['scope'].firstChange)) {
+      this.activeScope.set(this.scope);
+    }
     if (
       changes['scope'] ||
       changes['associationId'] ||
       changes['championshipId'] ||
       changes['seriesId'] ||
-      changes['topN']
+      changes['topN'] ||
+      changes['showScopeSwitcher']
     ) {
       void this.reload();
     }
+  }
+
+  onScopeChange(scope: BadgeLeadersScope): void {
+    this.activeScope.set(scope);
+    void this.reload();
   }
 
   async reload(): Promise<void> {
     this.loading.set(true);
     this.error.set(false);
     try {
+      const scope = this.showScopeSwitcher ? this.activeScope() : this.scope;
       const [rows, definitions, drivers] = await Promise.all([
         this.badgesService.listLeaders({
-          scope: this.scope,
+          scope,
           associationId: this.associationId,
           championshipId: this.championshipId,
           seriesId: this.seriesId,

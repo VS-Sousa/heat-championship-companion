@@ -3,7 +3,6 @@ import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  Association,
   Car,
   Championship,
   ChampionshipEntry,
@@ -19,7 +18,6 @@ import {
   Track,
   TrackCorner,
 } from '../../core/models/domain.models';
-import { AssociationsService } from '../../core/services/associations.service';
 import { CarsService } from '../../core/services/cars.service';
 import { ChampionshipsService } from '../../core/services/championships.service';
 import { DriversService } from '../../core/services/drivers.service';
@@ -95,7 +93,6 @@ export class LogRaceComponent implements OnInit {
   private readonly driversService = inject(DriversService);
   private readonly tracksService = inject(TracksService);
   private readonly championshipsService = inject(ChampionshipsService);
-  private readonly associationsService = inject(AssociationsService);
   private readonly scoringSystemsService = inject(ScoringSystemsService);
   private readonly garageService = inject(GarageUpgradesService);
   private readonly racesService = inject(RacesService);
@@ -121,7 +118,6 @@ export class LogRaceComponent implements OnInit {
   readonly drivers = signal<Driver[]>([]);
   readonly tracks = signal<Track[]>([]);
   readonly championships = signal<Championship[]>([]);
-  readonly associations = signal<Association[]>([]);
   readonly scoringSystems = signal<ScoringSystem[]>([]);
   readonly upgrades = signal<GarageUpgrade[]>([]);
   readonly plannedRaces = signal<Race[]>([]);
@@ -147,7 +143,6 @@ export class LogRaceComponent implements OnInit {
   readonly trackId = signal('');
   readonly reverseDirection = signal(false);
   readonly useGarageToggle = signal(false);
-  readonly associationId = signal('');
   readonly scoringSystemId = signal('');
   raceName = '';
   raceAbbreviation = '';
@@ -290,17 +285,6 @@ export class LogRaceComponent implements OnInit {
     }))
   );
 
-  readonly associationOptions = computed((): SearchableSelectOption[] => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('associations.fiaOption') },
-      ...this.associations().map((a) => ({
-        value: a.id,
-        label: a.name,
-      })),
-    ];
-  });
-
   /** Standalone races: required, no empty option. */
   readonly scoringOptions = computed((): SearchableSelectOption[] =>
     this.scoringSystems().map((s) => ({ value: s.id, label: s.name }))
@@ -331,28 +315,19 @@ export class LogRaceComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.loading.set(true);
     try {
-      const [
-        cars,
-        drivers,
-        tracks,
-        championships,
-        associations,
-        scoringSystems,
-        upgrades,
-      ] = await Promise.all([
-        this.carsService.list(),
-        this.driversService.list(),
-        this.tracksService.list(),
-        this.championshipsService.listActive(),
-        this.associationsService.list(),
-        this.scoringSystemsService.list(),
-        this.garageService.list(),
-      ]);
+      const [cars, drivers, tracks, championships, scoringSystems, upgrades] =
+        await Promise.all([
+          this.carsService.list(),
+          this.driversService.list(),
+          this.tracksService.list(),
+          this.championshipsService.listActive(),
+          this.scoringSystemsService.list(),
+          this.garageService.list(),
+        ]);
       this.cars.set(cars);
       this.drivers.set(drivers);
       this.tracks.set(tracks);
       this.championships.set(championships);
-      this.associations.set(associations);
       this.scoringSystems.set(scoringSystems);
       this.upgrades.set(upgrades);
       // Standalone scoring is required; preselect the first system.
@@ -362,6 +337,8 @@ export class LogRaceComponent implements OnInit {
       const editRaceId = this.route.snapshot.queryParamMap.get('raceId');
       if (editChampionshipId && editRaceId) {
         await this.openRaceForEdit(editChampionshipId, editRaceId);
+      } else if (editRaceId) {
+        await this.openStandaloneRaceForEdit(editRaceId);
       } else if (championships[0]) {
         this.championshipId.set(championships[0].id);
         await this.loadPlanned(championships[0].id);
@@ -376,6 +353,23 @@ export class LogRaceComponent implements OnInit {
       );
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Deep-link from race history for a standalone race. */
+  private async openStandaloneRaceForEdit(raceId: string): Promise<void> {
+    const race = await this.racesService.getRace(raceId);
+    if (!race || race.raceType !== 'standalone') {
+      throw new Error(this.i18n.t('logRace.errorPlanned'));
+    }
+    this.raceType.set('standalone');
+    await this.hydrateRace(race);
+    if (race.status === 'completed') {
+      this.step.set(3);
+    } else if (race.status === 'in_race' || race.status === 'post_race') {
+      this.step.set(race.status === 'in_race' ? 2 : 3);
+    } else {
+      this.step.set(1);
     }
   }
 
@@ -612,7 +606,6 @@ export class LogRaceComponent implements OnInit {
     this.plannedRaceId.set(race.id);
     this.trackId.set(race.trackId ?? '');
     this.reverseDirection.set(!!race.reverseDirection);
-    this.associationId.set(race.associationId ?? '');
     this.scoringSystemId.set(race.scoringSystemId ?? '');
     this.raceName = race.name ?? '';
     this.raceAbbreviation = race.abbreviation ?? '';
@@ -722,8 +715,17 @@ export class LogRaceComponent implements OnInit {
       let next = rows.map((row, i) => {
         if (i !== index) return row;
         if (!driverId) {
-          return { ...row, driverId: '', carId: '', carLocked: false };
+          return {
+            ...row,
+            driverId: '',
+            carId: '',
+            carLocked: false,
+            number: null,
+            abbreviation: '',
+          };
         }
+        const favoriteNumber = driver?.favoriteNumber ?? null;
+        const favoriteAbbreviation = driver?.favoriteAbbreviation ?? '';
         if (driver?.isLegend) {
           const fixed = driver.fixedCarId ?? '';
           const carExists = !!fixed && this.cars().some((c) => c.id === fixed);
@@ -732,6 +734,8 @@ export class LogRaceComponent implements OnInit {
             driverId,
             carId: carExists ? fixed : '',
             carLocked: true,
+            number: favoriteNumber,
+            abbreviation: favoriteAbbreviation,
           };
         }
         const favorite = driver?.favoriteCarId ?? '';
@@ -744,6 +748,8 @@ export class LogRaceComponent implements OnInit {
           driverId,
           carId: favoriteFree ? favorite : '',
           carLocked: false,
+          number: favoriteNumber,
+          abbreviation: favoriteAbbreviation,
         };
       });
 
@@ -876,10 +882,13 @@ export class LogRaceComponent implements OnInit {
   private validateStep1(): void {
     if (!this.trackId()) throw new Error(this.i18n.t('logRace.errorTrack'));
     if (!this.racedAt) throw new Error(this.i18n.t('logRace.errorDate'));
-    if (!this.raceName.trim() || !this.raceAbbreviation.trim()) {
+    if (!this.raceName.trim()) {
       throw new Error(this.i18n.t('logRace.errorRaceName'));
     }
     if (this.raceType() === 'championship') {
+      if (!this.raceAbbreviation.trim()) {
+        throw new Error(this.i18n.t('logRace.errorRaceName'));
+      }
       if (!this.championshipId()) {
         throw new Error(this.i18n.t('logRace.errorChampionship'));
       }
@@ -958,11 +967,13 @@ export class LogRaceComponent implements OnInit {
           this.raceId() ??
           (championshipMode ? this.plannedRaceId() || undefined : undefined),
         championshipId: championshipMode ? this.championshipId() : undefined,
-        associationId: this.associationId() || undefined,
         trackId: this.trackId(),
         reverseDirection: this.reverseDirection(),
         name: this.raceName.trim(),
-        abbreviation: this.raceAbbreviation.trim().toUpperCase(),
+        abbreviation:
+          championshipMode
+            ? this.raceAbbreviation.trim().toUpperCase()
+            : '',
         // Championship races use the championship's scoring system.
         scoringSystemId: championshipMode
           ? undefined
@@ -1051,12 +1062,16 @@ export class LogRaceComponent implements OnInit {
     this.liveValue.set(Number.isFinite(n) ? n : null);
   }
 
+  cornerLabel(name: string | undefined, order: number): string {
+    const trimmed = name?.trim();
+    if (trimmed) return trimmed;
+    return this.i18n.t('telemetry.cornerFallback', { order });
+  }
+
   cornerName(order?: number): string {
     if (order === undefined) return '';
-    return (
-      this.selectedTrack()?.corners?.find((c) => c.order === order)?.name ??
-      `#${order}`
-    );
+    const corner = this.selectedTrack()?.corners?.find((c) => c.order === order);
+    return this.cornerLabel(corner?.name, order);
   }
 
   eventCount(driverId: string): number {

@@ -83,6 +83,13 @@ import { Component, Input } from '@angular/core';
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7v5l3 2" />
         }
+        @case ('races') {
+          <path d="M4 19V5" />
+          <path d="M4 19h16" />
+          <path d="M8 15V9" />
+          <path d="M12 15v-3" />
+          <path d="M16 15V7" />
+        }
         @case ('more') {
           <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
           <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />

@@ -75,6 +75,7 @@ export class ShellComponent {
           icon: 'championships',
           hostOnly: false,
         },
+        { path: '/races', labelKey: 'nav.races', icon: 'races', hostOnly: false },
         { path: '/log-race', labelKey: 'nav.logRace', icon: 'logRace', hostOnly: true },
         { path: '/badges', labelKey: 'nav.badges', icon: 'badges', hostOnly: false },
       ],

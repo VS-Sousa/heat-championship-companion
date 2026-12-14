@@ -84,6 +84,10 @@ export interface Driver {
   fixedCarId?: string;
   /** Default car when logging a race (non-legend or when not locked). */
   favoriteCarId?: string;
+  /** Default race number when logging / entering a championship. */
+  favoriteNumber?: number;
+  /** Default abbreviation when logging / entering a championship. */
+  favoriteAbbreviation?: string;
   userId?: string;
 }
 
@@ -222,12 +226,12 @@ export interface Race {
   createdAt?: string;
   name?: string;
   abbreviation?: string;
-  associationId?: string;
   scoringSystemId?: string;
   reverseDirection?: boolean;
   stage?: RaceStage;
   telemetry?: TelemetryEvent[];
   entries?: RaceEntry[];
+  cancelReason?: string;
 }
 
 export interface RaceResult {
@@ -266,14 +270,12 @@ export interface BadgeAward {
   badgeId: string;
   driverId: string;
   raceId?: string;
-  associationId?: string;
   awardedAt: string;
 }
 
 export interface SavePreRaceRequest {
   raceId?: string;
   championshipId?: string;
-  associationId?: string;
   trackId: string;
   reverseDirection: boolean;
   name: string;
@@ -522,4 +524,20 @@ export interface AssociationCarUsageRow {
   topDriverId: string;
   topDriverName: string;
   topDriverUses: number;
+}
+
+export interface AssociationMemberStatRow {
+  driverId: string;
+  driverName: string;
+  topCarId?: string;
+  topCarName?: string;
+  topCarColorHex?: string;
+  titles: number;
+  wins: number;
+  points: number;
+}
+
+export interface TrackCornerSpinRow {
+  order: number;
+  spins: number;
 }

@@ -3,6 +3,9 @@
     <p class="heat-subtitle">{{ 'badges.eyebrow' | t }}</p>
     <h1 class="heat-title">{{ 'badges.title' | t }}</h1>
   </div>
+  <button type="button" class="heat-btn-secondary w-full sm:w-auto" (click)="openHelp()">
+    {{ 'badges.help' | t }}
+  </button>
 </div>
 
 @if (error()) {
@@ -25,29 +28,107 @@
 @if (loading()) {
   <p class="text-heat-muted">{{ 'badges.loading' | t }}</p>
 } @else {
-  <section class="heat-panel mb-6 p-4 sm:p-5">
-    <h2 class="mb-4 font-display text-2xl tracking-wider">{{ 'badges.definitions' | t }}</h2>
-    <div class="grid gap-3 sm:grid-cols-2">
-      @for (def of definitions(); track def.id) {
-        <article class="rounded-sm border border-heat-border bg-heat-steel/40 p-3">
-          <div class="flex items-start justify-between gap-2">
-            <p class="font-display text-lg tracking-wider">{{ def.name }}</p>
-            <span class="font-mono text-sm text-heat-yellow">×{{ awardCount(def.id) }}</span>
-          </div>
-          <p class="mt-1 text-sm text-heat-muted">{{ def.description }}</p>
-          <p class="mt-2 font-mono text-xs uppercase tracking-widest text-heat-muted">
-            {{ def.metric }}
-          </p>
-        </article>
-      } @empty {
-        <p class="text-heat-muted">{{ 'badges.noDefinitions' | t }}</p>
-      }
-    </div>
-  </section>
-
   <section class="heat-panel p-4 sm:p-5">
     <h2 class="mb-4 font-display text-2xl tracking-wider">{{ 'badges.awards' | t }}</h2>
-    @if (!awards().length) {
+
+    <div class="mb-4 grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="heat-label" for="badge-filter">{{ 'badges.badge' | t }}</label>
+        <app-searchable-select
+          inputId="badge-filter"
+          name="badgeFilter"
+          [ngModel]="badgePick()"
+          (ngModelChange)="addDraftBadge($event)"
+          [options]="badgeOptions()"
+          [placeholder]="'badges.filterAdd' | t"
+        />
+      </div>
+      <div>
+        <label class="heat-label" for="driver-filter">{{ 'badges.driver' | t }}</label>
+        <app-searchable-select
+          inputId="driver-filter"
+          name="driverFilter"
+          [ngModel]="driverPick()"
+          (ngModelChange)="addDraftDriver($event)"
+          [options]="driverOptions()"
+          [placeholder]="'badges.filterAdd' | t"
+        />
+      </div>
+      <div>
+        <label class="heat-label" for="date-filter">{{ 'badges.raceDate' | t }}</label>
+        <app-searchable-select
+          inputId="date-filter"
+          name="dateFilter"
+          [ngModel]="datePick()"
+          (ngModelChange)="addDraftDate($event)"
+          [options]="dateOptions()"
+          [placeholder]="'badges.filterAdd' | t"
+        />
+      </div>
+      <div>
+        <label class="heat-label" for="race-filter">{{ 'badges.race' | t }}</label>
+        <app-searchable-select
+          inputId="race-filter"
+          name="raceFilter"
+          [ngModel]="racePick()"
+          (ngModelChange)="addDraftRace($event)"
+          [options]="raceOptions()"
+          [placeholder]="'badges.filterAdd' | t"
+        />
+      </div>
+    </div>
+
+    @if (hasDraftFilters()) {
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        @for (id of draftBadgeIds(); track id) {
+          <button
+            type="button"
+            class="rounded-sm border border-heat-border bg-heat-steel/40 px-2 py-1 text-xs uppercase tracking-wider"
+            (click)="removeDraftBadge(id)"
+          >
+            {{ badgeName(id) }} ×
+          </button>
+        }
+        @for (id of draftDriverIds(); track id) {
+          <button
+            type="button"
+            class="rounded-sm border border-heat-border bg-heat-steel/40 px-2 py-1 text-xs uppercase tracking-wider"
+            (click)="removeDraftDriver(id)"
+          >
+            {{ driverName(id) }} ×
+          </button>
+        }
+        @for (date of draftDates(); track date) {
+          <button
+            type="button"
+            class="rounded-sm border border-heat-border bg-heat-steel/40 px-2 py-1 text-xs uppercase tracking-wider"
+            (click)="removeDraftDate(date)"
+          >
+            {{ date }} ×
+          </button>
+        }
+        @for (id of draftRaceIds(); track id) {
+          <button
+            type="button"
+            class="rounded-sm border border-heat-border bg-heat-steel/40 px-2 py-1 text-xs uppercase tracking-wider"
+            (click)="removeDraftRace(id)"
+          >
+            {{ raceLabel(id) }} ×
+          </button>
+        }
+      </div>
+    }
+
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <button type="button" class="heat-btn-primary text-sm" (click)="applyFilters()">
+        {{ 'badges.applyFilters' | t }}
+      </button>
+      <button type="button" class="heat-btn-ghost text-sm" (click)="clearFilters()">
+        {{ 'badges.clearFilters' | t }}
+      </button>
+    </div>
+
+    @if (!filteredAwards().length) {
       <p class="text-heat-muted">{{ 'badges.noAwards' | t }}</p>
     } @else {
       <div class="heat-scroll">
@@ -61,7 +142,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (award of awards(); track award.id) {
+            @for (award of pagedAwards(); track award.id) {
               <tr class="border-b border-heat-border">
                 <td class="py-2">{{ badgeName(award.badgeId) }}</td>
                 <td class="py-2">
@@ -70,12 +151,98 @@
                   </a>
                 </td>
                 <td class="py-2 font-mono">{{ raceDate(award.raceId) }}</td>
-                <td class="py-2">{{ raceLabel(award.raceId) }}</td>
+                <td class="py-2">
+                  @if (award.raceId) {
+                    <a [routerLink]="['/races', award.raceId]" class="hover:text-heat-yellow">
+                      {{ raceLabel(award.raceId) }}
+                    </a>
+                  } @else {
+                    —
+                  }
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="text-sm text-heat-muted">
+            {{ 'associations.pageOf' | t: { page: page(), total: totalPages() } }}
+          </p>
+          <label class="flex items-center gap-2 text-sm text-heat-muted">
+            <span>{{ 'common.pageSize' | t }}</span>
+            <select
+              class="heat-input w-auto py-1"
+              [ngModel]="pageSize()"
+              (ngModelChange)="setPageSize(+$event)"
+            >
+              @for (size of pageSizeOptions; track size) {
+                <option [ngValue]="size">{{ size }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="heat-btn-secondary text-sm"
+            [disabled]="page() <= 1"
+            (click)="prevPage()"
+          >
+            {{ 'associations.pagePrev' | t }}
+          </button>
+          <button
+            type="button"
+            class="heat-btn-secondary text-sm"
+            [disabled]="page() >= totalPages()"
+            (click)="nextPage()"
+          >
+            {{ 'associations.pageNext' | t }}
+          </button>
+        </div>
+      </div>
     }
   </section>
+}
+
+@if (helpOpen()) {
+  <div
+    class="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    appDialogEsc
+    (click)="closeHelp()"
+    (appDialogEsc)="closeHelp()"
+  >
+    <div
+      class="heat-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-sm p-4 shadow-xl sm:rounded-sm sm:p-5"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-4 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="heat-subtitle">{{ 'badges.helpEyebrow' | t }}</p>
+          <h2 class="font-display text-2xl tracking-wider text-heat-ink">
+            {{ 'badges.helpTitle' | t }}
+          </h2>
+          <p class="mt-1 text-sm text-heat-muted">{{ 'badges.helpLead' | t }}</p>
+        </div>
+        <button type="button" class="heat-btn-ghost shrink-0 text-sm" (click)="closeHelp()">
+          {{ 'common.close' | t }}
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        @for (def of definitions(); track def.id) {
+          <article class="rounded-sm border border-heat-border bg-heat-steel/40 p-3">
+            <p class="font-display text-lg tracking-wider">{{ def.name }}</p>
+            <p class="mt-1 text-sm text-heat-muted">{{ def.description }}</p>
+          </article>
+        } @empty {
+          <p class="text-heat-muted">{{ 'badges.noDefinitions' | t }}</p>
+        }
+      </div>
+    </div>
+  </div>
 }

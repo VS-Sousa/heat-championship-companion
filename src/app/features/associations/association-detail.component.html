@@ -35,17 +35,54 @@
 
   <section class="heat-panel mb-6 p-5">
     <h2 class="mb-4 font-display text-2xl">{{ 'associations.members' | t }}</h2>
-    <ul class="space-y-2 text-sm">
-      @for (driver of members(); track driver.id) {
-        <li>
-          <a [routerLink]="['/drivers', driver.id]" class="hover:text-heat-yellow">
-            {{ formatDriverName(driver) }}
-          </a>
-        </li>
-      } @empty {
-        <p class="text-heat-muted">{{ 'associations.noDrivers' | t }}</p>
-      }
-    </ul>
+    <div class="heat-scroll">
+      <table class="w-full min-w-[560px] text-left text-sm">
+        <thead class="text-xs uppercase tracking-widest text-heat-yellow">
+          <tr>
+            <th class="py-2">{{ 'dashboard.driver' | t }}</th>
+            <th class="py-2">{{ 'associations.topCar' | t }}</th>
+            <th class="py-2">{{ 'associations.titles' | t }}</th>
+            <th class="py-2">{{ 'dashboard.wins' | t }}</th>
+            <th class="py-2">{{ 'associations.points' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of memberStats(); track row.driverId) {
+            <tr class="border-b border-heat-border">
+              <td class="py-2">
+                <a [routerLink]="['/drivers', row.driverId]" class="hover:text-heat-yellow">
+                  {{ row.driverName }}
+                </a>
+              </td>
+              <td class="py-2">
+                @if (row.topCarId) {
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="h-3 w-3 shrink-0 rounded-full"
+                      [style.backgroundColor]="row.topCarColorHex || '#888'"
+                    ></span>
+                    <a [routerLink]="['/cars', row.topCarId]" class="hover:text-heat-yellow">
+                      {{ row.topCarName }}
+                    </a>
+                  </div>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="py-2 font-mono">{{ row.titles }}</td>
+              <td class="py-2 font-mono">{{ row.wins }}</td>
+              <td class="py-2 font-mono">{{ row.points }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="py-3 text-heat-muted">
+                {{ 'associations.noDrivers' | t }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="heat-panel mb-6 p-5">
@@ -104,29 +141,16 @@
     <h2 class="mb-4 font-display text-2xl">{{ 'associations.races' | t }}</h2>
     <div class="space-y-3">
       @for (race of pagedRaces(); track race.id) {
-        <div class="border-b border-heat-border pb-3">
+        <a
+          [routerLink]="['/races', race.id]"
+          class="block border-b border-heat-border pb-3 hover:text-heat-yellow"
+        >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="font-display text-lg tracking-wide">{{ raceLabel(race) }}</p>
             <span
-              class="rounded-sm px-1.5 py-0.5 text-xs uppercase tracking-widest"
-              [class.status-planned]="race.status === 'planned'"
-              [class.status-completed]="race.status === 'completed'"
-              [class.status-cancelled]="race.status === 'cancelled'"
+              class="rounded-sm px-1.5 py-0.5 text-xs uppercase tracking-widest status-completed"
             >
-              @switch (race.status) {
-                @case ('planned') {
-                  {{ 'championships.statusPlanned' | t }}
-                }
-                @case ('completed') {
-                  {{ 'championships.statusCompleted' | t }}
-                }
-                @case ('cancelled') {
-                  {{ 'championships.statusCancelled' | t }}
-                }
-                @default {
-                  {{ race.status }}
-                }
-              }
+              {{ 'championships.statusCompleted' | t }}
             </span>
           </div>
           <p class="text-sm text-heat-muted">
@@ -135,7 +159,7 @@
               · {{ race.racedAt }}
             }
           </p>
-        </div>
+        </a>
       } @empty {
         <p class="text-heat-muted">{{ 'associations.noRaces' | t }}</p>
       }

@@ -224,7 +224,6 @@ function evaluateResultBadges(results: BadgeResultInput[]): Winner[] {
 /** Evaluate every badge (telemetry + results) for a completed race. */
 export function evaluateRaceBadges(input: {
   raceId: string;
-  associationId?: string;
   telemetry: TelemetryEvent[];
   results?: BadgeResultInput[];
   newId: () => string;
@@ -240,7 +239,6 @@ export function evaluateRaceBadges(input: {
     badgeId,
     driverId,
     raceId: input.raceId,
-    associationId: input.associationId,
     awardedAt,
   }));
 }

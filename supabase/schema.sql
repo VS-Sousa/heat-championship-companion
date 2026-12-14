@@ -48,6 +48,8 @@ create table public.drivers (
   is_legend boolean default false not null,
   fixed_car_id uuid references public.cars(id) on delete set null,
   favorite_car_id uuid references public.cars(id) on delete set null,
+  favorite_number int check (favorite_number is null or favorite_number >= 1),
+  favorite_abbreviation text,
   user_id uuid references public.profiles(id) on delete set null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -186,7 +188,6 @@ create table public.races (
   round_number int,
   name text,
   abbreviation varchar(8),
-  association_id uuid references public.associations(id) on delete set null,
   scoring_system_id uuid references public.scoring_systems(id) on delete set null,
   race_type text not null check (race_type in ('championship', 'standalone')) default 'championship',
   status text not null
@@ -199,6 +200,7 @@ create table public.races (
   weather_condition text,
   track_condition text,
   raced_at date,
+  cancel_reason text,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -232,8 +234,7 @@ create table public.badge_awards (
   id uuid default gen_random_uuid() primary key,
   badge_id text references public.badge_definitions(id) on delete cascade not null,
   driver_id uuid references public.drivers(id) on delete cascade not null,
-  race_id uuid references public.races(id) on delete set null,
-  association_id uuid references public.associations(id) on delete set null,
+  race_id uuid references public.races(id) on delete cascade,
   awarded_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -249,10 +250,10 @@ insert into public.badge_definitions (id, name, description, metric) values
   ('spin_whisker', 'Por um Fio', 'Menor diferença acima do limite em uma rodagem', 'corner_spin_delta_min'),
   ('pole_converter', 'Pole Convertida', 'Largou na pole e venceu a corrida', 'pole_conversions'),
   ('comeback_king', 'Rei da Virada', 'Maior ganho de posições entre o grid e a chegada', 'positions_gained'),
-  ('clean_sweep', 'Hat-trick', 'Pole, vitória e piloto do dia na mesma corrida', 'clean_sweep')
+  ('clean_sweep', 'Hat-trick', 'Pole, vitória e piloto do dia na mesma corrida', 'clean_sweep'),
+  ('showman', 'Showman', 'Maior número de vezes como Piloto do Dia no contexto (liga, associação, campeonato ou série)', 'driver_of_the_day_career')
 on conflict (id) do nothing;
 
-create index if not exists badge_awards_association_id_idx on public.badge_awards (association_id);
 create index if not exists badge_awards_badge_driver_idx on public.badge_awards (badge_id, driver_id);
 create index if not exists badge_awards_race_id_idx on public.badge_awards (race_id);
 

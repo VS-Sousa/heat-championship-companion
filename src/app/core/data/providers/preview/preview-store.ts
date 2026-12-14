@@ -93,7 +93,7 @@ export class PreviewStore {
             set: legacy.set ?? 'basegame',
           };
         }),
-        badgeDefinitions: parsed.badgeDefinitions ?? [],
+        badgeDefinitions: ensureShowmanDefinition(parsed.badgeDefinitions ?? []),
         badgeAwards: parsed.badgeAwards ?? [],
       };
     } catch {
@@ -112,4 +112,20 @@ export class PreviewStore {
 
 export function newId(): string {
   return crypto.randomUUID();
+}
+
+function ensureShowmanDefinition(
+  definitions: BadgeDefinition[]
+): BadgeDefinition[] {
+  if (definitions.some((d) => d.id === 'showman')) return definitions;
+  return [
+    ...definitions,
+    {
+      id: 'showman',
+      name: 'Showman',
+      description:
+        'Most Driver of the Day awards within the current context (league, association, championship, or series).',
+      metric: 'driver_of_the_day_career',
+    },
+  ];
 }

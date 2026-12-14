@@ -33,6 +33,7 @@ import {
   StandingRow,
   TitleWin,
   Track,
+  TrackCornerSpinRow,
   TrackDriverHistoryRow,
 } from '../../../models/domain.models';
 import { SessionService } from '../../../services/session.service';
@@ -386,8 +387,16 @@ class LocalRacesRepo implements RacesRepository {
     return this.api.post<Race>('/races/standalone', request);
   }
 
-  cancelRace(raceId: string): Promise<Race> {
-    return this.api.post<Race>(`/races/${raceId}/cancel`);
+  listHistory(): Promise<Race[]> {
+    return this.api.get<Race[]>('/races/history');
+  }
+
+  cancelRace(raceId: string, reason?: string): Promise<Race> {
+    return this.api.post<Race>(`/races/${raceId}/cancel`, { reason });
+  }
+
+  deleteRace(raceId: string): Promise<void> {
+    return this.api.delete(`/races/${raceId}`);
   }
   savePreRace(request: SavePreRaceRequest): Promise<Race> { return this.api.post('/races/pre-race', request); }
   updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
@@ -443,6 +452,12 @@ class LocalRacesRepo implements RacesRepository {
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.api.get<TrackDriverHistoryRow[]>(
       `/races/tracks/${trackId}/driver-history`
+    );
+  }
+
+  getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]> {
+    return this.api.get<TrackCornerSpinRow[]>(
+      `/races/tracks/${trackId}/corner-spins`
     );
   }
 

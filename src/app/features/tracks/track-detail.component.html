@@ -34,20 +34,31 @@
     </p>
   }
 
-  @if (track()!.corners?.length) {
+  @if (cornersWithSpins().length) {
     <section class="heat-panel mb-6 p-5">
       <h2 class="mb-4 font-display text-2xl">{{ 'tracks.corners' | t }}</h2>
-      <ol class="space-y-1 text-sm">
-        @for (corner of track()!.corners!; track corner.order) {
-          <li class="flex justify-between gap-3 border-b border-heat-border/60 py-1">
-            <span>
-              <span class="mr-2 font-mono text-heat-yellow">{{ corner.order }}</span>
-              {{ corner.name }}
-            </span>
-            <span class="font-mono text-heat-muted">{{ corner.maxSpeed }}</span>
-          </li>
-        }
-      </ol>
+      <div class="heat-scroll">
+        <table class="w-full min-w-[360px] text-left text-sm">
+          <thead class="text-xs uppercase tracking-widest text-heat-yellow">
+            <tr>
+              <th class="py-2">{{ 'tracks.cornerOrder' | t }}</th>
+              <th class="py-2">{{ 'tracks.cornerName' | t }}</th>
+              <th class="py-2">{{ 'tracks.cornerMaxSpeed' | t }}</th>
+              <th class="py-2">{{ 'tracks.cornerSpins' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (corner of cornersWithSpins(); track corner.order) {
+              <tr class="border-b border-heat-border/60">
+                <td class="py-2 font-mono text-heat-yellow">{{ corner.order }}</td>
+                <td class="py-2">{{ corner.name }}</td>
+                <td class="py-2 font-mono">{{ corner.maxSpeed }}</td>
+                <td class="py-2 font-mono">{{ corner.spins }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </section>
   }
 

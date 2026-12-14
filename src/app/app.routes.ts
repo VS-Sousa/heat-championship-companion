@@ -148,6 +148,20 @@ export const routes: Routes = [
             (m) => m.LogRaceComponent
           ),
       },
+      {
+        path: 'races',
+        loadComponent: () =>
+          import('./features/races/races.component').then(
+            (m) => m.RacesComponent
+          ),
+      },
+      {
+        path: 'races/:id',
+        loadComponent: () =>
+          import('./features/races/race-detail.component').then(
+            (m) => m.RaceDetailComponent
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

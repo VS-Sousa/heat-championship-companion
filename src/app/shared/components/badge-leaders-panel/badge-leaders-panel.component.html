@@ -1,5 +1,21 @@
 <section class="heat-panel mb-6 p-4 sm:p-5">
-  <h2 class="mb-4 font-display text-2xl tracking-wider">{{ titleKey | t }}</h2>
+  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <h2 class="font-display text-2xl tracking-wider">{{ titleKey | t }}</h2>
+    @if (showScopeSwitcher) {
+      <div class="w-full sm:max-w-xs">
+        <label class="heat-label" for="badge-leaders-scope">{{ 'badges.scope' | t }}</label>
+        <select
+          id="badge-leaders-scope"
+          class="heat-input"
+          [ngModel]="activeScope()"
+          (ngModelChange)="onScopeChange($event)"
+        >
+          <option value="championship">{{ 'badges.scopeChampionship' | t }}</option>
+          <option value="series">{{ 'badges.scopeSeries' | t }}</option>
+        </select>
+      </div>
+    }
+  </div>
 
   @if (loading()) {
     <div class="grid gap-3 sm:grid-cols-2" aria-busy="true">

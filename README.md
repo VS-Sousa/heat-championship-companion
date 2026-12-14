@@ -12,6 +12,7 @@ SPA Angular para ligas de *Heat: Pedal to the Metal* — **BYOS** (Bring Your Ow
 - Classificação com diff, luta pelo título e gráfico de pontos por etapa
 - CRUD de carros, pilotos (Lendas), pistas e campeonatos (séries / edições)
 - Hall da série, finalização de campeonato
+- Histórico global de corridas (campeonato + avulsas) com exclusão e conquistas por presença na associação
 - UI pt-BR / EN e temas claro / escuro inspirados nos manuais
 
 ## Como configurar
@@ -86,8 +87,8 @@ Workflow recomendado depois de conectar como **Host**:
 2. **Pilotos** — nome, abreviação, número; marque Lendas e, se quiser, carro fixo ou favorito.
 3. **Pistas** — circuitos da liga (nome + país).
 4. **Campeonatos** — monte o calendário de etapas, sistema de pontos e módulos; pode iniciar uma nova edição na mesma série.
-5. **Corridas** — no detalhe do campeonato, registre pilotos (número/abreviação/carro), sorteie a pista se necessário e use **Registrar Corrida** (grid, chegada, pontos automáticos).
-6. **Acompanhar** — classificação (tabela ou gráfico), calendário (lista ou matriz de chegadas), hall da série; finalize o campeonato ao encerrar a temporada.
+5. **Corridas** — no detalhe do campeonato ou como avulsa em **Registrar Corrida** (grid, chegada, pontos automáticos).
+6. **Acompanhar** — **Corridas** (histórico geral), classificação, calendário, hall da série; finalize o campeonato ao encerrar a temporada.
 
 Visitantes conectam com a mesma URL/chave e só consultam painel, classificação e históricos.
 

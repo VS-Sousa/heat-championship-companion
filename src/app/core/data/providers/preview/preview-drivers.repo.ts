@@ -23,6 +23,8 @@ export class PreviewDriversRepo implements DriversRepository {
       isLegend: input.isLegend,
       fixedCarId: input.fixedCarId,
       favoriteCarId: input.favoriteCarId,
+      favoriteNumber: input.favoriteNumber,
+      favoriteAbbreviation: input.favoriteAbbreviation?.trim().toUpperCase() || undefined,
       userId: input.userId,
     };
     this.store.update((draft) => {
@@ -43,6 +45,8 @@ export class PreviewDriversRepo implements DriversRepository {
         isLegend: input.isLegend,
         fixedCarId: input.fixedCarId,
         favoriteCarId: input.favoriteCarId,
+        favoriteNumber: input.favoriteNumber,
+        favoriteAbbreviation: input.favoriteAbbreviation?.trim().toUpperCase() || undefined,
         userId: input.userId,
       };
       draft.drivers[idx] = updated;

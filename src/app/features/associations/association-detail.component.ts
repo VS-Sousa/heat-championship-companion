@@ -3,11 +3,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Association,
   AssociationCarUsageRow,
+  AssociationMemberStatRow,
   Driver,
   Race,
   Track,
 } from '../../core/models/domain.models';
 import { AssociationsService } from '../../core/services/associations.service';
+import { ChampionshipsService } from '../../core/services/championships.service';
 import { DriversService } from '../../core/services/drivers.service';
 import { RacesService } from '../../core/services/races.service';
 import { TracksService } from '../../core/services/tracks.service';
@@ -30,10 +32,12 @@ export class AssociationDetailComponent implements OnInit {
   private readonly driversService = inject(DriversService);
   private readonly racesService = inject(RacesService);
   private readonly tracksService = inject(TracksService);
+  private readonly championshipsService = inject(ChampionshipsService);
   private readonly i18n = inject(I18nService);
 
   readonly association = signal<Association | null>(null);
   readonly members = signal<Driver[]>([]);
+  readonly memberStats = signal<AssociationMemberStatRow[]>([]);
   readonly carUsage = signal<AssociationCarUsageRow[]>([]);
   readonly races = signal<Race[]>([]);
   readonly tracksById = signal<Record<string, Track>>({});
@@ -68,23 +72,52 @@ export class AssociationDetailComponent implements OnInit {
         this.associationId
       );
       if (!association) throw new Error('Association not found.');
-      const [memberIds, carUsage, races, drivers, tracks] = await Promise.all([
-        this.associationsService.listMemberIds(this.associationId),
-        this.racesService.getAssociationCarUsage(this.associationId),
-        this.racesService.listByAssociation(this.associationId),
-        this.driversService.list(),
-        this.tracksService.list(),
-      ]);
+      const [memberIds, carUsage, races, drivers, tracks, driverStats] =
+        await Promise.all([
+          this.associationsService.listMemberIds(this.associationId),
+          this.racesService.getAssociationCarUsage(this.associationId),
+          this.racesService.listByAssociation(this.associationId),
+          this.driversService.list(),
+          this.tracksService.list(),
+          this.racesService.getDriverStats(),
+        ]);
       const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
-      this.association.set(association);
-      this.members.set(
-        memberIds
-          .map((id) => driverById.get(id))
-          .filter((driver): driver is Driver => Boolean(driver))
-          .sort((a, b) =>
-            formatDriverName(a).localeCompare(formatDriverName(b))
-          )
+      const statsById = new Map(
+        driverStats.map((row) => [row.driverId, row])
       );
+      const memberDrivers = memberIds
+        .map((id) => driverById.get(id))
+        .filter((driver): driver is Driver => Boolean(driver))
+        .sort((a, b) =>
+          formatDriverName(a).localeCompare(formatDriverName(b))
+        );
+
+      const memberStatRows = await Promise.all(
+        memberDrivers.map(async (driver) => {
+          const [titles, byCar] = await Promise.all([
+            this.championshipsService.getDriverTitles(driver.id),
+            this.racesService.getDriverBreakdownByCar(driver.id),
+          ]);
+          const topCar = [...byCar].sort(
+            (a, b) => b.races - a.races || b.points - a.points
+          )[0];
+          const stats = statsById.get(driver.id);
+          return {
+            driverId: driver.id,
+            driverName: formatDriverName(driver),
+            topCarId: topCar?.id,
+            topCarName: topCar?.label,
+            topCarColorHex: topCar?.colorHex,
+            titles: titles.length,
+            wins: stats?.wins ?? 0,
+            points: stats?.points ?? 0,
+          } satisfies AssociationMemberStatRow;
+        })
+      );
+
+      this.association.set(association);
+      this.members.set(memberDrivers);
+      this.memberStats.set(memberStatRows);
       this.carUsage.set(carUsage);
       this.races.set(races);
       this.tracksById.set(Object.fromEntries(tracks.map((t) => [t.id, t])));

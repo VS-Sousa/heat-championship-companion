@@ -32,6 +32,7 @@ import {
   StandingRow,
   TitleWin,
   Track,
+  TrackCornerSpinRow,
   TrackDriverHistoryRow,
 } from '../models/domain.models';
 import { StorageMode } from './storage-mode';
@@ -101,6 +102,7 @@ export interface BadgesRepository {
   listAwards(filters?: {
     driverId?: string;
     raceId?: string;
+    /** Awards from races where all association members were present. */
     associationId?: string;
   }): Promise<BadgeAward[]>;
   listLeaders(request: ListBadgeLeadersRequest): Promise<BadgeLeadersRow[]>;
@@ -162,11 +164,15 @@ export interface ChampionshipsRepository {
 
 export interface RacesRepository {
   listRecent(limit?: number): Promise<Race[]>;
+  /** Completed races for the global history screen (newest first). */
+  listHistory(): Promise<Race[]>;
   getRace(id: string): Promise<Race | null>;
   listResultsByRace(raceId: string): Promise<RaceResult[]>;
   completePlannedRace(request: CompletePlannedRaceRequest): Promise<Race>;
   logStandaloneRace(request: LogStandaloneRaceRequest): Promise<Race>;
-  cancelRace(raceId: string): Promise<Race>;
+  cancelRace(raceId: string, reason?: string): Promise<Race>;
+  /** Hard-delete race (and cascaded results/badges). */
+  deleteRace(raceId: string): Promise<void>;
   /** Stage 1: persist setup/grid and move race to pre_race (or create standalone). */
   savePreRace(request: SavePreRaceRequest): Promise<Race>;
   /** Advance pre_race → in_race. */
@@ -186,6 +192,8 @@ export interface RacesRepository {
   getCarBreakdownByDriver(carId: string): Promise<BreakdownStatRow[]>;
   getCarBreakdownByTrack(carId: string): Promise<BreakdownStatRow[]>;
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]>;
+  /** Spin counts per logical corner order for completed races on this track. */
+  getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]>;
   listByAssociation(associationId: string): Promise<Race[]>;
   getAssociationCarUsage(
     associationId: string

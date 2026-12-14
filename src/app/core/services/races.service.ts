@@ -14,6 +14,7 @@ import {
   SavePreRaceRequest,
   SaveTelemetryRequest,
   ResultHistoryRow,
+  TrackCornerSpinRow,
   TrackDriverHistoryRow,
 } from '../models/domain.models';
 
@@ -23,6 +24,10 @@ export class RacesService {
 
   listRecent(limit = 10): Promise<Race[]> {
     return this.provider.races.listRecent(limit);
+  }
+
+  listHistory(): Promise<Race[]> {
+    return this.provider.races.listHistory();
   }
 
   getRace(id: string): Promise<Race | null> {
@@ -43,8 +48,12 @@ export class RacesService {
     return this.provider.races.logStandaloneRace(request);
   }
 
-  cancelRace(raceId: string): Promise<Race> {
-    return this.provider.races.cancelRace(raceId);
+  cancelRace(raceId: string, reason?: string): Promise<Race> {
+    return this.provider.races.cancelRace(raceId, reason);
+  }
+
+  deleteRace(raceId: string): Promise<void> {
+    return this.provider.races.deleteRace(raceId);
   }
   savePreRace(request: SavePreRaceRequest): Promise<Race> { return this.provider.races.savePreRace(request); }
   updateRaceSetup(request: SavePreRaceRequest): Promise<Race> {
@@ -89,6 +98,10 @@ export class RacesService {
 
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.provider.races.getTrackDriverHistory(trackId);
+  }
+
+  getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]> {
+    return this.provider.races.getTrackCornerSpins(trackId);
   }
 
   listByAssociation(associationId: string): Promise<Race[]> {

@@ -1,9 +1,11 @@
 import { Component, ElementRef, HostListener, effect, inject, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ConfirmDialogService } from './confirm-dialog.service';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
+  imports: [FormsModule],
   template: `
     @if (confirm.request(); as req) {
       <div
@@ -26,6 +28,19 @@ import { ConfirmDialogService } from './confirm-dialog.service';
           <p [id]="messageId" class="font-body text-sm text-heat-muted whitespace-pre-line">
             {{ req.message }}
           </p>
+          @if (req.reasonLabel) {
+            <div>
+              <label class="heat-label" [attr.for]="reasonId">{{ req.reasonLabel }}</label>
+              <textarea
+                [id]="reasonId"
+                class="heat-input min-h-[4.5rem]"
+                rows="3"
+                [placeholder]="req.reasonPlaceholder ?? ''"
+                [ngModel]="confirm.reasonDraft()"
+                (ngModelChange)="confirm.reasonDraft.set($event)"
+              ></textarea>
+            </div>
+          }
           <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" class="heat-btn-secondary" (click)="confirm.respond(false)">
               {{ req.cancelLabel }}
@@ -47,6 +62,7 @@ export class ConfirmDialogComponent {
   readonly confirm = inject(ConfirmDialogService);
   readonly titleId = 'heat-confirm-title';
   readonly messageId = 'heat-confirm-message';
+  readonly reasonId = 'heat-confirm-reason';
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   constructor() {

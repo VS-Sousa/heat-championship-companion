@@ -339,6 +339,12 @@ export class ChampionshipDetailComponent implements OnInit {
       const fav = driver.favoriteCarId;
       this.entryCarId.set(fav && free.has(fav) ? fav : '');
     }
+    if (this.entryNumber() == null && driver.favoriteNumber != null) {
+      this.entryNumber.set(driver.favoriteNumber);
+    }
+    if (!this.entryAbbreviation().trim() && driver.favoriteAbbreviation) {
+      this.entryAbbreviation.set(driver.favoriteAbbreviation);
+    }
   }
 
   resetEntryForm(): void {
@@ -680,22 +686,46 @@ export class ChampionshipDetailComponent implements OnInit {
 
   async cancelRace(race: Race): Promise<void> {
     if (!this.canEditEntries()) return;
+    if (race.status === 'completed' || race.status === 'cancelled') return;
     const roundLabel = `${this.i18n.t('championships.round')} ${race.roundNumber} · ${this.trackName(race.trackId)}`;
-    const confirmed = await this.confirmDialog.confirm({
+    const result = await this.confirmDialog.confirmDetailed({
       title: this.i18n.t('championships.cancelRace'),
       message: this.i18n.t('common.confirmDeleteMessage', { name: roundLabel }),
       confirmLabel: this.i18n.t('championships.cancelRace'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+      reasonLabel: this.i18n.t('championships.cancelReason'),
+      reasonPlaceholder: this.i18n.t('championships.cancelReasonPlaceholder'),
+    });
+    if (!result.confirmed) return;
+    this.error.set(null);
+    try {
+      await this.racesService.cancelRace(race.id, result.reason || undefined);
+      const id = this.championship()?.id;
+      if (id) await this.load(id);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Cancel failed.');
+    }
+  }
+
+  async deleteRace(race: Race): Promise<void> {
+    if (!this.canEditEntries()) return;
+    const roundLabel = `${this.i18n.t('championships.round')} ${race.roundNumber} · ${this.trackName(race.trackId)}`;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('championships.deleteRace'),
+      message: this.i18n.t('races.deleteMessage', { name: roundLabel }),
+      confirmLabel: this.i18n.t('championships.deleteRace'),
       cancelLabel: this.i18n.t('common.cancel'),
       danger: true,
     });
     if (!confirmed) return;
     this.error.set(null);
     try {
-      await this.racesService.cancelRace(race.id);
+      await this.racesService.deleteRace(race.id);
       const id = this.championship()?.id;
       if (id) await this.load(id);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Cancel failed.');
+      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.deleteFailed'));
     }
   }
 

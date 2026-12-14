@@ -51,12 +51,15 @@ export class SupabaseDriversRepo implements DriversRepository {
   }
 
   private toRow(input: Omit<Driver, 'id'>): Record<string, unknown> {
+    const abbr = input.favoriteAbbreviation?.trim().toUpperCase() || null;
     return {
       name: input.name.trim(),
       nickname: input.nickname?.trim() || null,
       is_legend: input.isLegend,
       fixed_car_id: input.fixedCarId ?? null,
       favorite_car_id: input.favoriteCarId ?? null,
+      favorite_number: input.favoriteNumber ?? null,
+      favorite_abbreviation: abbr,
       user_id: input.userId ?? null,
     };
   }

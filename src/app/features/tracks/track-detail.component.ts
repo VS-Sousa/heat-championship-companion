@@ -1,7 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Track, TrackDriverHistoryRow } from '../../core/models/domain.models';
+import {
+  Track,
+  TrackCorner,
+  TrackDriverHistoryRow,
+} from '../../core/models/domain.models';
 import { TracksService } from '../../core/services/tracks.service';
 import { RacesService } from '../../core/services/races.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
@@ -22,9 +26,19 @@ export class TrackDetailComponent implements OnInit {
 
   readonly track = signal<Track | null>(null);
   readonly drivers = signal<TrackDriverHistoryRow[]>([]);
+  readonly spinsByOrder = signal<Record<number, number>>({});
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
   private trackId: string | null = null;
+
+  readonly cornersWithSpins = computed(() => {
+    const corners = this.track()?.corners ?? [];
+    const spins = this.spinsByOrder();
+    return corners.map((corner: TrackCorner) => ({
+      ...corner,
+      spins: spins[corner.order] ?? 0,
+    }));
+  });
 
   countryText(value: string): string {
     return countryLabel(value, this.i18n.lang());
@@ -42,11 +56,17 @@ export class TrackDetailComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const track = await this.tracksService.getById(this.trackId);
+      const [track, drivers, cornerSpins] = await Promise.all([
+        this.tracksService.getById(this.trackId),
+        this.racesService.getTrackDriverHistory(this.trackId),
+        this.racesService.getTrackCornerSpins(this.trackId),
+      ]);
       if (!track) throw new Error('Track not found.');
-      const drivers = await this.racesService.getTrackDriverHistory(this.trackId);
       this.track.set(track);
       this.drivers.set(drivers);
+      this.spinsByOrder.set(
+        Object.fromEntries(cornerSpins.map((row) => [row.order, row.spins]))
+      );
     } catch {
       this.error.set(this.i18n.t('common.loadFailed'));
     } finally {

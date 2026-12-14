@@ -10,7 +10,10 @@ export const mapCar = (r: Row) => ({
 export const mapDriver = (r: Row) => ({
   id: String(r.id), name: String(r.name), nickname: optional(r.nickname),
   isLegend: Boolean(r.is_legend), fixedCarId: optional(r.fixed_car_id),
-  favoriteCarId: optional(r.favorite_car_id), userId: optional(r.user_id),
+  favoriteCarId: optional(r.favorite_car_id),
+  favoriteNumber: r.favorite_number == null ? undefined : Number(r.favorite_number),
+  favoriteAbbreviation: optional(r.favorite_abbreviation),
+  userId: optional(r.user_id),
 });
 export const mapAssociation = (r: Row) => ({
   id: String(r.id), name: String(r.name),
@@ -51,9 +54,10 @@ export const mapRace = (r: Row) => ({
   trackCondition: optional(r.track_condition), racedAt: optional(r.raced_at),
   createdAt: optional(r.created_at),
   name: optional(r.name), abbreviation: optional(r.abbreviation),
-  associationId: optional(r.association_id), scoringSystemId: optional(r.scoring_system_id),
+  scoringSystemId: optional(r.scoring_system_id),
   reverseDirection: r.reverse_direction == null ? undefined : Boolean(r.reverse_direction),
   stage: optional(r.stage), telemetry: r.telemetry ?? [], entries: r.entries ?? [],
+  cancelReason: optional(r.cancel_reason),
 });
 export const mapRaceResult = (r: Row) => ({
   id: String(r.id), raceId: String(r.race_id), driverId: String(r.driver_id),

@@ -50,6 +50,13 @@ export function createPreviewSeed(): PreviewDb {
       { id: 'pole_converter', name: 'Pole Converter', description: 'Started on pole and won the race.', metric: 'pole_conversions' },
       { id: 'comeback_king', name: 'Comeback King', description: 'Biggest grid-to-finish position gain.', metric: 'positions_gained' },
       { id: 'clean_sweep', name: 'Hat-trick', description: 'Pole, win and Driver of the Day in the same race.', metric: 'clean_sweep' },
+      {
+        id: 'showman',
+        name: 'Showman',
+        description:
+          'Most Driver of the Day awards within the current context (league, association, championship, or series).',
+        metric: 'driver_of_the_day_career',
+      },
     ],
     badgeAwards: [],
     cars: [

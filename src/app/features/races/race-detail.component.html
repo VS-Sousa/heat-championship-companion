@@ -1,0 +1,124 @@
+<a routerLink="/races" class="heat-btn-ghost mb-4 text-sm">
+  ← {{ 'races.back' | t }}
+</a>
+
+@if (error()) {
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+  >
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ error() }}</p>
+      <button type="button" class="heat-btn-secondary text-sm" (click)="reload()">
+        {{ 'common.retry' | t }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <p class="text-heat-muted">{{ 'races.loading' | t }}</p>
+} @else if (race()) {
+  <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="heat-subtitle">{{ 'races.eyebrow' | t }}</p>
+      <h1 class="heat-title break-words">{{ title() }}</h1>
+      <p class="mt-2 text-sm text-heat-muted">
+        {{ track()?.name ?? '—' }}
+        @if (race()!.racedAt) {
+          · {{ race()!.racedAt }}
+        }
+        ·
+        @if (race()!.raceType === 'standalone') {
+          {{ 'logRace.standalone' | t }}
+        } @else {
+          {{ 'logRace.championship' | t }}
+        }
+      </p>
+    </div>
+    @if (host()) {
+      <div class="flex flex-wrap gap-2">
+        <a
+          [routerLink]="editLink().path"
+          [queryParams]="editLink().queryParams"
+          class="heat-btn-secondary text-sm"
+        >
+          {{ 'championships.editRace' | t }}
+        </a>
+        <button
+          type="button"
+          class="heat-btn-danger text-sm"
+          [disabled]="deleting()"
+          (click)="deleteRace()"
+        >
+          {{ 'races.delete' | t }}
+        </button>
+      </div>
+    }
+  </div>
+
+  <section class="heat-panel mb-6 p-5">
+    <h2 class="mb-4 font-display text-2xl">{{ 'races.results' | t }}</h2>
+    <div class="heat-scroll">
+      <table class="w-full min-w-[480px] text-left text-sm">
+        <thead class="text-xs uppercase tracking-widest text-heat-yellow">
+          <tr>
+            <th class="py-2">{{ 'logRace.finish' | t }}</th>
+            <th class="py-2">{{ 'dashboard.driver' | t }}</th>
+            <th class="py-2">{{ 'logRace.car' | t }}</th>
+            <th class="py-2">{{ 'logRace.grid' | t }}</th>
+            <th class="py-2">{{ 'races.points' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of results(); track row.id) {
+            <tr class="border-b border-heat-border">
+              <td class="py-2 font-mono">P{{ row.position }}</td>
+              <td class="py-2">
+                <a [routerLink]="['/drivers', row.driverId]" class="hover:text-heat-yellow">
+                  {{ row.driverName }}
+                </a>
+                @if (row.driverOfTheDay) {
+                  <span class="ml-2 text-xs uppercase tracking-wider text-heat-yellow">
+                    {{ 'logRace.driverOfDay' | t }}
+                  </span>
+                }
+              </td>
+              <td class="py-2">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="h-3 w-3 shrink-0 rounded-full"
+                    [style.backgroundColor]="row.colorHex"
+                  ></span>
+                  <a [routerLink]="['/cars', row.carId]" class="hover:text-heat-yellow">
+                    {{ row.carName }}
+                  </a>
+                </div>
+              </td>
+              <td class="py-2 font-mono">{{ row.gridPosition }}</td>
+              <td class="py-2 font-mono">{{ row.pointsAwarded }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="py-3 text-heat-muted">{{ 'races.noResults' | t }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="heat-panel p-5">
+    <h2 class="mb-4 font-display text-2xl">{{ 'races.badges' | t }}</h2>
+    <ul class="space-y-2 text-sm">
+      @for (award of awards(); track award.id) {
+        <li class="border-b border-heat-border pb-2">
+          <span class="font-display tracking-wide">{{ award.badgeName }}</span>
+          <span class="text-heat-muted"> — {{ award.driverName }}</span>
+        </li>
+      } @empty {
+        <p class="text-heat-muted">{{ 'races.noBadges' | t }}</p>
+      }
+    </ul>
+  </section>
+}

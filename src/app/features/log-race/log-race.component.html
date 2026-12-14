@@ -74,17 +74,6 @@
           </div>
         </div>
 
-        <div>
-          <label class="heat-label" for="association">{{ 'logRace.association' | t }}</label>
-          <app-searchable-select
-            inputId="association"
-            name="associationId"
-            [ngModel]="associationId()"
-            (ngModelChange)="associationId.set($event)"
-            [options]="associationOptions()"
-          />
-        </div>
-
         @if (raceType() === 'championship') {
           <div>
             <label class="heat-label" for="championship">{{ 'logRace.championship' | t }}</label>
@@ -160,16 +149,18 @@
             [(ngModel)]="raceName"
           />
         </div>
-        <div>
-          <label class="heat-label" for="raceAbbr">{{ 'logRace.raceAbbreviation' | t }}</label>
-          <input
-            id="raceAbbr"
-            class="heat-input font-mono uppercase"
-            name="raceAbbreviation"
-            maxlength="8"
-            [(ngModel)]="raceAbbreviation"
-          />
-        </div>
+        @if (raceType() === 'championship') {
+          <div>
+            <label class="heat-label" for="raceAbbr">{{ 'logRace.raceAbbreviation' | t }}</label>
+            <input
+              id="raceAbbr"
+              class="heat-input font-mono uppercase"
+              name="raceAbbreviation"
+              maxlength="8"
+              [(ngModel)]="raceAbbreviation"
+            />
+          </div>
+        }
 
         <div>
           <label class="heat-label" for="scoringSystem">{{ 'logRace.scoringSystem' | t }}</label>
@@ -627,10 +618,11 @@
                   "
                   (click)="liveCornerOrder.set(item.corner.order)"
                 >
-                  <span class="mr-1 font-mono text-xs text-heat-muted">{{ item.raceOrder }}</span>
-                  <span class="text-sm">{{ item.corner.name }}</span>
-                  <span class="block font-mono text-xs text-heat-muted">
-                    {{ item.corner.maxSpeed }}
+                  <span class="block text-sm leading-tight">
+                    {{ cornerLabel(item.corner.name, item.raceOrder) }}
+                  </span>
+                  <span class="mt-1 block font-mono text-xs text-heat-muted">
+                    {{ 'tracks.cornerMaxSpeed' | t }} {{ item.corner.maxSpeed }}
                   </span>
                 </button>
               }

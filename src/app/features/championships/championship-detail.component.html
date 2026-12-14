@@ -47,14 +47,10 @@
   <app-badge-leaders-panel
     scope="championship"
     [championshipId]="championship()!.id"
+    [seriesId]="championship()!.seriesId"
+    [showScopeSwitcher]="!!championship()!.seriesId"
+    titleKey="detail.badges"
   />
-  @if (championship()!.seriesId) {
-    <app-badge-leaders-panel
-      scope="series"
-      [seriesId]="championship()!.seriesId"
-      titleKey="badges.leadersSeries"
-    />
-  }
 
   <div class="grid gap-4 sm:gap-6">
     <!-- Standings -->
@@ -600,6 +596,9 @@
                     · {{ race.racedAt }}
                   }
                 </p>
+                @if (race.status === 'cancelled' && race.cancelReason) {
+                  <p class="mt-1 text-sm text-heat-muted">{{ race.cancelReason }}</p>
+                }
                 @if (race.status === 'completed') {
                   <p class="mt-1 text-xs uppercase tracking-wider text-heat-yellow/80">
                     {{ 'championships.tapForResults' | t }}
@@ -680,13 +679,22 @@
                           {{ 'championships.editRace' | t }}
                         </button>
                       }
-                      @if (race.status === 'completed' || race.status === 'planned') {
+                      @if (race.status === 'planned' || race.status === 'pre_race' || race.status === 'in_race' || race.status === 'post_race') {
                         <button
                           type="button"
-                          class="heat-btn-danger text-sm"
+                          class="heat-btn-secondary text-sm"
                           (click)="cancelRace(race)"
                         >
                           {{ 'championships.cancelRace' | t }}
+                        </button>
+                      }
+                      @if (race.status !== 'cancelled') {
+                        <button
+                          type="button"
+                          class="heat-btn-danger text-sm"
+                          (click)="deleteRace(race)"
+                        >
+                          {{ 'championships.deleteRace' | t }}
                         </button>
                       }
                     </div>
@@ -904,6 +912,16 @@
             </table>
           </div>
         }
+
+        <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-heat-border pt-4">
+          <a
+            [routerLink]="['/races', modal.race.id]"
+            class="heat-btn-secondary text-sm"
+            (click)="closeRaceModal()"
+          >
+            {{ 'races.results' | t }}
+          </a>
+        </div>
       </div>
     </div>
   }

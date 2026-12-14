@@ -12,6 +12,8 @@ import {
   SavePreRaceRequest,
   SaveTelemetryRequest,
   ResultHistoryRow,
+  TelemetryEvent,
+  TrackCornerSpinRow,
   TrackDriverHistoryRow,
 } from '../../../models/domain.models';
 import { mapRace, mapRaceResult } from '../../../services/mappers';
@@ -23,6 +25,10 @@ import {
   validateResults as validateRaceResults,
 } from '../../shared/race-rules';
 import { evaluateRaceBadges } from '../../shared/badge-evaluator';
+import {
+  filterRacesByAssociationPresence,
+  raceDriverIdsFromSources,
+} from '../../shared/association-race-scope';
 import {
   fallbackDriverIdentity,
   loadLatestDriverIdentities,
@@ -41,6 +47,18 @@ export class SupabaseRacesRepo implements RacesRepository {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(limit);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => mapRace(row as Record<string, unknown>));
+  }
+
+  async listHistory(): Promise<Race[]> {
+    const { data, error } = await this.supabase
+      .getClient()
+      .from('races')
+      .select('*')
+      .eq('status', 'completed')
+      .order('raced_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []).map((row) => mapRace(row as Record<string, unknown>));
   }
@@ -124,11 +142,24 @@ export class SupabaseRacesRepo implements RacesRepository {
     return race;
   }
 
-  async cancelRace(raceId: string): Promise<Race> {
-    const { data, error } = await this.supabase
-      .getClient()
+  async cancelRace(raceId: string, reason?: string): Promise<Race> {
+    const client = this.supabase.getClient();
+    const existing = await this.getRace(raceId);
+    if (!existing) throw new Error('Race not found.');
+    if (existing.status === 'completed') {
+      throw new Error('Completed races cannot be cancelled; delete them instead.');
+    }
+    if (existing.status === 'cancelled') {
+      throw new Error('Race is already cancelled.');
+    }
+    await client.from('race_results').delete().eq('race_id', raceId);
+    await client.from('badge_awards').delete().eq('race_id', raceId);
+    const { data, error } = await client
       .from('races')
-      .update({ status: 'cancelled' })
+      .update({
+        status: 'cancelled',
+        cancel_reason: reason?.trim() ? reason.trim() : null,
+      })
       .eq('id', raceId)
       .select('*')
       .single();
@@ -136,9 +167,18 @@ export class SupabaseRacesRepo implements RacesRepository {
     return mapRace(data as Record<string, unknown>);
   }
 
+  async deleteRace(raceId: string): Promise<void> {
+    const { error } = await this.supabase
+      .getClient()
+      .from('races')
+      .delete()
+      .eq('id', raceId);
+    if (error) throw new Error(error.message);
+  }
+
   async savePreRace(request: SavePreRaceRequest): Promise<Race> {
     const row = {
-      championship_id: request.championshipId ?? null, association_id: request.associationId ?? null,
+      championship_id: request.championshipId ?? null,
       track_id: request.trackId, name: request.name, abbreviation: request.abbreviation,
       scoring_system_id: request.scoringSystemId ?? null, reverse_direction: request.reverseDirection,
       weather_condition: request.weatherCondition ?? null, track_condition: request.trackCondition ?? null,
@@ -172,7 +212,6 @@ export class SupabaseRacesRepo implements RacesRepository {
       existing.status === 'planned' || existing.status === 'pre_race';
     const row = {
       championship_id: request.championshipId ?? existing.championshipId ?? null,
-      association_id: request.associationId ?? existing.associationId ?? null,
       track_id: request.trackId,
       name: request.name,
       abbreviation: request.abbreviation,
@@ -210,10 +249,10 @@ export class SupabaseRacesRepo implements RacesRepository {
     const current = await this.getRace(request.raceId); if (!current) throw new Error('Race not found.');
     await client.from('race_results').delete().eq('race_id', request.raceId);
     await this.insertResults(request.raceId, request.results);
-    const awards = evaluateRaceBadges({ raceId: request.raceId, associationId: current.associationId, telemetry: current.telemetry ?? [], results: request.results, newId: () => crypto.randomUUID() });
+    const awards = evaluateRaceBadges({ raceId: request.raceId, telemetry: current.telemetry ?? [], results: request.results, newId: () => crypto.randomUUID() });
     await client.from('badge_awards').delete().eq('race_id', request.raceId);
     if (awards.length) {
-      const { error } = await client.from('badge_awards').insert(awards.map((x) => ({ id: x.id, badge_id: x.badgeId, driver_id: x.driverId, race_id: x.raceId, association_id: x.associationId, awarded_at: x.awardedAt })));
+      const { error } = await client.from('badge_awards').insert(awards.map((x) => ({ id: x.id, badge_id: x.badgeId, driver_id: x.driverId, race_id: x.raceId, awarded_at: x.awardedAt })));
       if (error) throw new Error(error.message);
     }
     const { data, error } = await client.from('races').update({ status: 'completed', stage: 'post_race' }).eq('id', request.raceId).select('*').single();
@@ -372,22 +411,42 @@ export class SupabaseRacesRepo implements RacesRepository {
       .sort((a, b) => b.wins - a.wins || b.races - a.races);
   }
 
-  async listByAssociation(associationId: string): Promise<Race[]> {
+  async getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]> {
     const { data, error } = await this.supabase
       .getClient()
       .from('races')
-      .select('*')
-      .eq('association_id', associationId)
-      .neq('status', 'cancelled')
-      .order('raced_at', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false });
+      .select('telemetry')
+      .eq('track_id', trackId)
+      .eq('status', 'completed');
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => mapRace(row as Record<string, unknown>));
+    const spins = new Map<number, number>();
+    for (const row of data ?? []) {
+      const events = Array.isArray(row.telemetry)
+        ? (row.telemetry as TelemetryEvent[])
+        : [];
+      for (const event of events) {
+        const isSpin =
+          (event.type === 'corner_attempt' && event.outcome === 'spin') ||
+          event.type === 'corner_spin';
+        if (!isSpin || event.cornerOrder == null) continue;
+        spins.set(
+          event.cornerOrder,
+          (spins.get(event.cornerOrder) ?? 0) + 1
+        );
+      }
+    }
+    return [...spins.entries()]
+      .map(([order, count]) => ({ order, spins: count }))
+      .sort((a, b) => a.order - b.order);
   }
 
-  async getAssociationCarUsage(
+  private async loadAssociationQualifiedRaces(
     associationId: string
-  ): Promise<AssociationCarUsageRow[]> {
+  ): Promise<{
+    memberIds: string[];
+    races: Race[];
+    resultsByRace: Map<string, Array<{ driverId: string; carId: string }>>;
+  }> {
     const client = this.supabase.getClient();
     const [{ data: memberRows, error: memberError }, { data: raceRows, error: raceError }] =
       await Promise.all([
@@ -395,38 +454,26 @@ export class SupabaseRacesRepo implements RacesRepository {
           .from('association_members')
           .select('driver_id')
           .eq('association_id', associationId),
-        client
-          .from('races')
-          .select('id,entries')
-          .eq('association_id', associationId)
-          .eq('status', 'completed'),
+        client.from('races').select('*').eq('status', 'completed'),
       ]);
     if (memberError) throw new Error(memberError.message);
     if (raceError) throw new Error(raceError.message);
-    const memberSet = new Set(
-      (memberRows ?? []).map((row) => String(row.driver_id))
+    const memberIds = (memberRows ?? []).map((row) => String(row.driver_id));
+    const races = (raceRows ?? []).map((row) =>
+      mapRace(row as Record<string, unknown>)
     );
-    const raceIds = (raceRows ?? []).map((row) => String(row.id));
-    const entriesByRace = new Map(
-      (raceRows ?? []).map((row) => [String(row.id), row.entries])
-    );
-    const [{ data: resultRows, error: resultError }, cars, drivers] =
-      await Promise.all([
-        raceIds.length
-          ? client
-              .from('race_results')
-              .select('race_id,driver_id,car_id')
-              .in('race_id', raceIds)
-          : Promise.resolve({ data: [], error: null }),
-        this.provider.cars.list(),
-        this.provider.drivers.list(),
-      ]);
+    const raceIds = races.map((race) => race.id);
+    const { data: resultRows, error: resultError } = raceIds.length
+      ? await client
+          .from('race_results')
+          .select('race_id,driver_id,car_id')
+          .in('race_id', raceIds)
+      : { data: [], error: null };
     if (resultError) throw new Error(resultError.message);
-    const carById = new Map(cars.map((car) => [car.id, car]));
-    const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
-    const uses = new Map<string, number>();
-    const memberUsesByCar = new Map<string, Map<string, number>>();
-    const resultsByRace = new Map<string, Array<{ driverId: string; carId: string }>>();
+    const resultsByRace = new Map<
+      string,
+      Array<{ driverId: string; carId: string }>
+    >();
     for (const row of resultRows ?? []) {
       const raceId = String(row.race_id);
       const list = resultsByRace.get(raceId) ?? [];
@@ -436,21 +483,61 @@ export class SupabaseRacesRepo implements RacesRepository {
       });
       resultsByRace.set(raceId, list);
     }
+    const driverIdsByRace = new Map<string, string[]>();
+    for (const race of races) {
+      driverIdsByRace.set(
+        race.id,
+        raceDriverIdsFromSources({
+          resultDriverIds: (resultsByRace.get(race.id) ?? []).map(
+            (r) => r.driverId
+          ),
+          entryDriverIds: (race.entries ?? []).map((e) => e.driverId),
+        })
+      );
+    }
+    const qualified = filterRacesByAssociationPresence(
+      races,
+      memberIds,
+      driverIdsByRace
+    );
+    return { memberIds, races: qualified, resultsByRace };
+  }
 
-    for (const raceId of raceIds) {
-      let rows = resultsByRace.get(raceId) ?? [];
-      if (rows.length === 0) {
-        const entries = entriesByRace.get(raceId);
-        if (Array.isArray(entries)) {
-          rows = entries.map((entry) => ({
-            driverId: String((entry as { driverId: string }).driverId),
-            carId: String((entry as { carId: string }).carId),
-          }));
-        }
+  async listByAssociation(associationId: string): Promise<Race[]> {
+    const { races } = await this.loadAssociationQualifiedRaces(associationId);
+    return [...races].sort((a, b) =>
+      (b.racedAt ?? b.createdAt ?? '').localeCompare(
+        a.racedAt ?? a.createdAt ?? ''
+      )
+    );
+  }
+
+  async getAssociationCarUsage(
+    associationId: string
+  ): Promise<AssociationCarUsageRow[]> {
+    const { memberIds, races, resultsByRace } =
+      await this.loadAssociationQualifiedRaces(associationId);
+    const memberSet = new Set(memberIds);
+    const [cars, drivers] = await Promise.all([
+      this.provider.cars.list(),
+      this.provider.drivers.list(),
+    ]);
+    const carById = new Map(cars.map((car) => [car.id, car]));
+    const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
+    const uses = new Map<string, number>();
+    const memberUsesByCar = new Map<string, Map<string, number>>();
+
+    for (const race of races) {
+      let rows = resultsByRace.get(race.id) ?? [];
+      if (rows.length === 0 && race.entries?.length) {
+        rows = race.entries.map((entry) => ({
+          driverId: entry.driverId,
+          carId: entry.carId,
+        }));
       }
       for (const { driverId, carId } of rows) {
-        uses.set(carId, (uses.get(carId) ?? 0) + 1);
         if (!memberSet.has(driverId)) continue;
+        uses.set(carId, (uses.get(carId) ?? 0) + 1);
         const byDriver = memberUsesByCar.get(carId) ?? new Map<string, number>();
         byDriver.set(driverId, (byDriver.get(driverId) ?? 0) + 1);
         memberUsesByCar.set(carId, byDriver);

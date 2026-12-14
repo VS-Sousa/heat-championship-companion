@@ -162,9 +162,6 @@ export function mapBadgeAward(row: Record<string, unknown>): BadgeAward {
     badgeId: String(row['badge_id']),
     driverId: String(row['driver_id']),
     raceId: row['race_id'] ? String(row['race_id']) : undefined,
-    associationId: row['association_id']
-      ? String(row['association_id'])
-      : undefined,
     awardedAt: String(row['awarded_at']),
   };
 }
@@ -182,6 +179,8 @@ export function mapCar(row: Record<string, unknown>): Car {
 }
 
 export function mapDriver(row: Record<string, unknown>): Driver {
+  const favoriteNumber = row['favorite_number'];
+  const favoriteAbbreviation = row['favorite_abbreviation'];
   return {
     id: String(row['id']),
     name: String(row['name']),
@@ -192,6 +191,13 @@ export function mapDriver(row: Record<string, unknown>): Driver {
       : undefined,
     favoriteCarId: row['favorite_car_id']
       ? String(row['favorite_car_id'])
+      : undefined,
+    favoriteNumber:
+      favoriteNumber !== null && favoriteNumber !== undefined
+        ? Number(favoriteNumber)
+        : undefined,
+    favoriteAbbreviation: favoriteAbbreviation
+      ? String(favoriteAbbreviation)
       : undefined,
     userId: row['user_id'] ? String(row['user_id']) : undefined,
   };
@@ -260,9 +266,6 @@ export function mapRace(row: Record<string, unknown>): Race {
     abbreviation: row['abbreviation']
       ? String(row['abbreviation'])
       : undefined,
-    associationId: row['association_id']
-      ? String(row['association_id'])
-      : undefined,
     scoringSystemId: row['scoring_system_id']
       ? String(row['scoring_system_id'])
       : undefined,
@@ -274,6 +277,9 @@ export function mapRace(row: Record<string, unknown>): Race {
     stage: row['stage'] ? (row['stage'] as Race['stage']) : undefined,
     telemetry: parseArray(row['telemetry']).map(mapTelemetryEvent),
     entries: parseArray(row['entries']).map(mapRaceEntry),
+    cancelReason: row['cancel_reason']
+      ? String(row['cancel_reason'])
+      : undefined,
   };
 }
 

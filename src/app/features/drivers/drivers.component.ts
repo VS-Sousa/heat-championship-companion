@@ -85,6 +85,8 @@ export class DriversComponent implements OnInit {
   isLegend = false;
   fixedCarId = '';
   favoriteCarId = '';
+  favoriteNumber: number | null = null;
+  favoriteAbbreviation = '';
 
   readonly formatDriverName = formatDriverName;
 
@@ -135,6 +137,8 @@ export class DriversComponent implements OnInit {
     this.isLegend = false;
     this.fixedCarId = '';
     this.favoriteCarId = '';
+    this.favoriteNumber = null;
+    this.favoriteAbbreviation = '';
   }
 
   startCreate(): void {
@@ -150,6 +154,8 @@ export class DriversComponent implements OnInit {
     this.isLegend = driver.isLegend;
     this.fixedCarId = driver.fixedCarId ?? '';
     this.favoriteCarId = driver.favoriteCarId ?? '';
+    this.favoriteNumber = driver.favoriteNumber ?? null;
+    this.favoriteAbbreviation = driver.favoriteAbbreviation ?? '';
     this.success.set(null);
     this.formOpen.set(true);
   }
@@ -176,12 +182,23 @@ export class DriversComponent implements OnInit {
           ? this.fixedCarId
           : this.favoriteCarId || undefined;
 
+      const favoriteNumber =
+        this.favoriteNumber !== null &&
+        Number.isInteger(this.favoriteNumber) &&
+        this.favoriteNumber >= 1
+          ? this.favoriteNumber
+          : undefined;
+      const favoriteAbbreviation =
+        this.favoriteAbbreviation.trim().toUpperCase() || undefined;
+
       const payload = {
         name: this.name.trim(),
         nickname: this.nickname.trim() || undefined,
         isLegend: this.isLegend,
         fixedCarId: this.isLegend ? this.fixedCarId : undefined,
         favoriteCarId,
+        favoriteNumber,
+        favoriteAbbreviation,
       };
 
       if (this.editingId) {

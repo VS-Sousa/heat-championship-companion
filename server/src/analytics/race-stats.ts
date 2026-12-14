@@ -49,6 +49,33 @@ export async function trackDrivers(id:string){const rows=await history({trackId:
   for(const r of rows){const v=groups.get(r.driverId)??{driverId:r.driverId,driverName:r.driverName,races:0,wins:0,podiums:0,avgFinish:null,bestFinish:null,sum:0,count:0};
     v.races++;v.sum+=r.position;v.count++;v.bestFinish=v.bestFinish===null?r.position:Math.min(v.bestFinish,r.position);if(r.position===1)v.wins++;if(r.position<=3)v.podiums++;groups.set(r.driverId,v);}
   return [...groups.values()].map(({sum,count,...v})=>({...v,avgFinish:count?sum/count:null})).sort((a,b)=>b.wins-a.wins||b.races-a.races);}
+
+export async function trackCornerSpins(trackId: string) {
+  const rows = (
+    await db.query(
+      "select telemetry from races where track_id=$1 and status='completed'",
+      [trackId]
+    )
+  ).rows;
+  const spins = new Map<number, number>();
+  for (const row of rows) {
+    const events = Array.isArray(row.telemetry) ? row.telemetry : [];
+    for (const event of events as Array<{
+      type?: string;
+      outcome?: string;
+      cornerOrder?: number;
+    }>) {
+      const isSpin =
+        (event.type === 'corner_attempt' && event.outcome === 'spin') ||
+        event.type === 'corner_spin';
+      if (!isSpin || event.cornerOrder == null) continue;
+      spins.set(event.cornerOrder, (spins.get(event.cornerOrder) ?? 0) + 1);
+    }
+  }
+  return [...spins.entries()]
+    .map(([order, count]) => ({ order, spins: count }))
+    .sort((a, b) => a.order - b.order);
+}
 export async function headToHead(id:string){const rows=await history({}),mine=rows.filter(r=>r.driverId===id),groups=new Map<string,any>();
   for(const m of mine)for(const o of rows.filter(r=>r.raceId===m.raceId&&r.driverId!==id)){const v=groups.get(o.driverId)??{opponentId:o.driverId,opponentName:o.driverName,wins:0,losses:0,draws:0},mp=m.position,op=o.position;mp<op?v.wins++:mp>op?v.losses++:v.draws++;groups.set(o.driverId,v);}
   return [...groups.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses);}
@@ -75,38 +102,82 @@ function pickTopMemberDriver(
   return { topDriverId, topDriverUses };
 }
 
-export async function racesByAssociation(associationId: string) {
-  return (
-    await db.query(
-      `select * from races where association_id=$1 and status <> 'cancelled'
-       order by raced_at desc nulls last, created_at desc nulls last`,
-      [associationId]
-    )
-  ).rows.map(mapRace);
+function raceIncludesAllMembers(
+  raceDriverIds: Iterable<string>,
+  memberIds: readonly string[]
+) {
+  if (!memberIds.length) return false;
+  const present = new Set(raceDriverIds);
+  return memberIds.every((id) => present.has(id));
 }
 
-export async function associationCarUsage(associationId: string) {
-  const memberRows = (
+async function associationQualifiedRaces(associationId: string) {
+  const memberIds = (
     await db.query(
       'select driver_id from association_members where association_id=$1',
       [associationId]
     )
-  ).rows;
-  const memberSet = new Set(memberRows.map((row) => String(row.driver_id)));
+  ).rows.map((row) => String(row.driver_id));
+  if (!memberIds.length) return { memberIds, races: [] as ReturnType<typeof mapRace>[], resultsByRace: new Map<string, Array<{ driverId: string; carId: string }>>() };
+
   const raceRows = (
-    await db.query(
-      "select id, entries from races where association_id=$1 and status='completed'",
-      [associationId]
-    )
+    await db.query("select * from races where status='completed'")
   ).rows;
   const raceIds = raceRows.map((row) => String(row.id));
-  const [resultRows, carRows, driverRows] = await Promise.all([
-    raceIds.length
-      ? db.query(
+  const resultRows = raceIds.length
+    ? (
+        await db.query(
           'select race_id, driver_id, car_id from race_results where race_id = any($1::uuid[])',
           [raceIds]
         )
-      : Promise.resolve({ rows: [] as Array<Record<string, unknown>> }),
+      ).rows
+    : [];
+  const resultsByRace = new Map<string, Array<{ driverId: string; carId: string }>>();
+  for (const row of resultRows) {
+    const raceId = String(row.race_id);
+    const list = resultsByRace.get(raceId) ?? [];
+    list.push({
+      driverId: String(row.driver_id),
+      carId: String(row.car_id),
+    });
+    resultsByRace.set(raceId, list);
+  }
+
+  const races = raceRows
+    .map(mapRace)
+    .filter((race) => {
+      let drivers = (resultsByRace.get(race.id) ?? []).map((r) => r.driverId);
+      const entries = Array.isArray(race.entries)
+        ? (race.entries as Array<{ driverId: string; carId: string }>)
+        : [];
+      if (!drivers.length && entries.length) {
+        drivers = entries.map((e) => String(e.driverId));
+      }
+      return raceIncludesAllMembers(drivers, memberIds);
+    });
+
+  return { memberIds, races, resultsByRace };
+}
+
+export async function racesByAssociation(associationId: string) {
+  const { races } = await associationQualifiedRaces(associationId);
+  return [...races].sort((a, b) =>
+    String(b.racedAt ?? b.createdAt ?? '').localeCompare(
+      String(a.racedAt ?? a.createdAt ?? '')
+    )
+  );
+}
+
+export async function associationQualifiedRaceIds(associationId: string) {
+  const { races } = await associationQualifiedRaces(associationId);
+  return races.map((race) => race.id);
+}
+
+export async function associationCarUsage(associationId: string) {
+  const { memberIds, races, resultsByRace } =
+    await associationQualifiedRaces(associationId);
+  const memberSet = new Set(memberIds);
+  const [carRows, driverRows] = await Promise.all([
     db.query('select * from cars'),
     db.query('select * from drivers'),
   ]);
@@ -119,31 +190,22 @@ export async function associationCarUsage(associationId: string) {
       formatDriverName({ name: String(row.name), nickname: row.nickname as string | undefined }),
     ])
   );
-  const resultsByRace = new Map<string, Array<{ driverId: string; carId: string }>>();
-  for (const row of resultRows.rows) {
-    const raceId = String(row.race_id);
-    const list = resultsByRace.get(raceId) ?? [];
-    list.push({
-      driverId: String(row.driver_id),
-      carId: String(row.car_id),
-    });
-    resultsByRace.set(raceId, list);
-  }
   const uses = new Map<string, number>();
   const memberUsesByCar = new Map<string, Map<string, number>>();
-  for (const race of raceRows) {
-    const raceId = String(race.id);
-    let rows = resultsByRace.get(raceId) ?? [];
-    if (!rows.length && race.entries) {
-      const entries = race.entries as Array<{ driverId: string; carId: string }>;
+  for (const race of races) {
+    let rows = resultsByRace.get(race.id) ?? [];
+    const entries = Array.isArray(race.entries)
+      ? (race.entries as Array<{ driverId: string; carId: string }>)
+      : [];
+    if (!rows.length && entries.length) {
       rows = entries.map((entry) => ({
         driverId: String(entry.driverId),
         carId: String(entry.carId),
       }));
     }
     for (const { driverId, carId } of rows) {
-      uses.set(carId, (uses.get(carId) ?? 0) + 1);
       if (!memberSet.has(driverId)) continue;
+      uses.set(carId, (uses.get(carId) ?? 0) + 1);
       const byDriver = memberUsesByCar.get(carId) ?? new Map<string, number>();
       byDriver.set(driverId, (byDriver.get(driverId) ?? 0) + 1);
       memberUsesByCar.set(carId, byDriver);

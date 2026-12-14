@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   BadgeAward,
@@ -14,11 +15,25 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../shared/components/searchable-select/searchable-select.component';
+import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
 @Component({
   selector: 'app-badges',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, BadgeLeadersPanelComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+    BadgeLeadersPanelComponent,
+    SearchableSelectComponent,
+    DialogEscDirective,
+  ],
   templateUrl: './badges.component.html',
 })
 export class BadgesComponent implements OnInit {
@@ -35,6 +50,98 @@ export class BadgesComponent implements OnInit {
   readonly trackNames = signal<Record<string, string>>({});
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
+  readonly helpOpen = signal(false);
+
+  readonly draftBadgeIds = signal<string[]>([]);
+  readonly draftDriverIds = signal<string[]>([]);
+  readonly draftDates = signal<string[]>([]);
+  readonly draftRaceIds = signal<string[]>([]);
+
+  readonly appliedBadgeIds = signal<string[]>([]);
+  readonly appliedDriverIds = signal<string[]>([]);
+  readonly appliedDates = signal<string[]>([]);
+  readonly appliedRaceIds = signal<string[]>([]);
+
+  readonly page = signal(1);
+  readonly pageSize = signal<(typeof PAGE_SIZE_OPTIONS)[number]>(10);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+
+  readonly badgePick = signal('');
+  readonly driverPick = signal('');
+  readonly datePick = signal('');
+  readonly racePick = signal('');
+
+  readonly badgeOptions = computed((): SearchableSelectOption[] =>
+    this.definitions().map((d) => ({ value: d.id, label: d.name }))
+  );
+
+  readonly driverOptions = computed((): SearchableSelectOption[] =>
+    this.drivers().map((d) => ({
+      value: d.id,
+      label: formatDriverName(d),
+    }))
+  );
+
+  readonly dateOptions = computed((): SearchableSelectOption[] => {
+    const dates = new Set<string>();
+    for (const award of this.awards()) {
+      const date = this.raceDate(award.raceId);
+      if (date !== '—') dates.add(date);
+    }
+    return [...dates]
+      .sort((a, b) => b.localeCompare(a))
+      .map((date) => ({ value: date, label: date }));
+  });
+
+  readonly raceOptions = computed((): SearchableSelectOption[] => {
+    const raceIds = [
+      ...new Set(
+        this.awards()
+          .map((a) => a.raceId)
+          .filter((id): id is string => !!id)
+      ),
+    ];
+    return raceIds
+      .map((id) => ({ value: id, label: this.raceLabel(id) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
+
+  readonly filteredAwards = computed(() => {
+    const badges = new Set(this.appliedBadgeIds());
+    const drivers = new Set(this.appliedDriverIds());
+    const dates = new Set(this.appliedDates());
+    const races = new Set(this.appliedRaceIds());
+    return this.awards()
+      .filter((award) => {
+        if (badges.size && !badges.has(award.badgeId)) return false;
+        if (drivers.size && !drivers.has(award.driverId)) return false;
+        if (races.size && (!award.raceId || !races.has(award.raceId))) return false;
+        if (dates.size) {
+          const date = this.raceDate(award.raceId);
+          if (!dates.has(date)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const dateA = this.raceDate(a.raceId);
+        const dateB = this.raceDate(b.raceId);
+        const missingA = dateA === '—';
+        const missingB = dateB === '—';
+        if (missingA !== missingB) return missingA ? 1 : -1;
+        const byDate = dateB.localeCompare(dateA);
+        if (byDate) return byDate;
+        return b.awardedAt.localeCompare(a.awardedAt);
+      });
+  });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredAwards().length / this.pageSize()))
+  );
+
+  readonly pagedAwards = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filteredAwards().slice(start, start + this.pageSize());
+  });
 
   async ngOnInit(): Promise<void> {
     await this.reload();
@@ -44,29 +151,26 @@ export class BadgesComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [definitions, awards, drivers, recent, tracks] = await Promise.all([
+      const [definitions, awards, drivers, history, tracks] = await Promise.all([
         this.badgesService.listDefinitions(),
         this.badgesService.listAwards(),
         this.driversService.list(),
-        this.racesService.listRecent(100),
+        this.racesService.listHistory(),
         this.tracksService.list(),
       ]);
       this.definitions.set(definitions);
-      const sorted = [...awards].sort((a, b) =>
-        b.awardedAt.localeCompare(a.awardedAt)
-      );
-      this.awards.set(sorted);
+      this.awards.set(awards);
       this.drivers.set(drivers);
       this.trackNames.set(
         Object.fromEntries(tracks.map((t) => [t.id, t.name]))
       );
 
       const byId: Record<string, Race> = Object.fromEntries(
-        recent.map((r) => [r.id, r])
+        history.map((r) => [r.id, r])
       );
       const missing = [
         ...new Set(
-          sorted
+          awards
             .map((a) => a.raceId)
             .filter((id): id is string => !!id && !byId[id])
         ),
@@ -78,11 +182,109 @@ export class BadgesComponent implements OnInit {
         })
       );
       this.racesById.set(byId);
+      this.page.set(1);
     } catch {
       this.error.set(this.i18n.t('common.loadFailed'));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  openHelp(): void {
+    this.helpOpen.set(true);
+  }
+
+  closeHelp(): void {
+    this.helpOpen.set(false);
+  }
+
+  addDraftBadge(id: string): void {
+    if (!id) return;
+    this.draftBadgeIds.update((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    this.badgePick.set('');
+  }
+
+  addDraftDriver(id: string): void {
+    if (!id) return;
+    this.draftDriverIds.update((ids) =>
+      ids.includes(id) ? ids : [...ids, id]
+    );
+    this.driverPick.set('');
+  }
+
+  addDraftDate(date: string): void {
+    if (!date) return;
+    this.draftDates.update((dates) =>
+      dates.includes(date) ? dates : [...dates, date]
+    );
+    this.datePick.set('');
+  }
+
+  addDraftRace(id: string): void {
+    if (!id) return;
+    this.draftRaceIds.update((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    this.racePick.set('');
+  }
+
+  removeDraftBadge(id: string): void {
+    this.draftBadgeIds.update((ids) => ids.filter((x) => x !== id));
+  }
+
+  removeDraftDriver(id: string): void {
+    this.draftDriverIds.update((ids) => ids.filter((x) => x !== id));
+  }
+
+  removeDraftDate(date: string): void {
+    this.draftDates.update((dates) => dates.filter((x) => x !== date));
+  }
+
+  removeDraftRace(id: string): void {
+    this.draftRaceIds.update((ids) => ids.filter((x) => x !== id));
+  }
+
+  applyFilters(): void {
+    this.appliedBadgeIds.set([...this.draftBadgeIds()]);
+    this.appliedDriverIds.set([...this.draftDriverIds()]);
+    this.appliedDates.set([...this.draftDates()]);
+    this.appliedRaceIds.set([...this.draftRaceIds()]);
+    this.page.set(1);
+  }
+
+  clearFilters(): void {
+    this.draftBadgeIds.set([]);
+    this.draftDriverIds.set([]);
+    this.draftDates.set([]);
+    this.draftRaceIds.set([]);
+    this.appliedBadgeIds.set([]);
+    this.appliedDriverIds.set([]);
+    this.appliedDates.set([]);
+    this.appliedRaceIds.set([]);
+    this.page.set(1);
+  }
+
+  hasDraftFilters(): boolean {
+    return (
+      this.draftBadgeIds().length > 0 ||
+      this.draftDriverIds().length > 0 ||
+      this.draftDates().length > 0 ||
+      this.draftRaceIds().length > 0
+    );
+  }
+
+  setPageSize(size: number): void {
+    const next = PAGE_SIZE_OPTIONS.includes(size as (typeof PAGE_SIZE_OPTIONS)[number])
+      ? (size as (typeof PAGE_SIZE_OPTIONS)[number])
+      : 10;
+    this.pageSize.set(next);
+    this.page.set(1);
+  }
+
+  prevPage(): void {
+    this.page.update((value) => Math.max(1, value - 1));
+  }
+
+  nextPage(): void {
+    this.page.update((value) => Math.min(this.totalPages(), value + 1));
   }
 
   driverName(driverId: string): string {
@@ -92,10 +294,6 @@ export class BadgesComponent implements OnInit {
 
   badgeName(badgeId: string): string {
     return this.definitions().find((d) => d.id === badgeId)?.name ?? badgeId;
-  }
-
-  awardCount(badgeId: string): number {
-    return this.awards().filter((a) => a.badgeId === badgeId).length;
   }
 
   raceDate(raceId?: string): string {
