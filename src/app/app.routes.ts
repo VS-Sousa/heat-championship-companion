@@ -4,6 +4,7 @@ import {
   hostGuard,
   sessionGuard,
 } from './core/guards/session.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { ShellComponent } from './shared/components/shell/shell.component';
 
 export const routes: Routes = [
@@ -57,6 +58,7 @@ export const routes: Routes = [
       {
         path: 'drivers/new',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/drivers/driver-form.component').then(
             (m) => m.DriverFormComponent
@@ -65,6 +67,7 @@ export const routes: Routes = [
       {
         path: 'drivers/:id/edit',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/drivers/driver-form.component').then(
             (m) => m.DriverFormComponent
@@ -87,6 +90,7 @@ export const routes: Routes = [
       {
         path: 'tracks/new',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/tracks/track-form.component').then(
             (m) => m.TrackFormComponent
@@ -95,6 +99,7 @@ export const routes: Routes = [
       {
         path: 'tracks/:id/edit',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/tracks/track-form.component').then(
             (m) => m.TrackFormComponent
@@ -117,6 +122,7 @@ export const routes: Routes = [
       {
         path: 'associations/new',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/associations/association-form.component').then(
             (m) => m.AssociationFormComponent
@@ -125,6 +131,7 @@ export const routes: Routes = [
       {
         path: 'associations/:id/edit',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/associations/association-form.component').then(
             (m) => m.AssociationFormComponent
@@ -154,6 +161,7 @@ export const routes: Routes = [
       {
         path: 'garage-upgrades/new',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/garage-upgrades/garage-upgrade-form.component').then(
             (m) => m.GarageUpgradeFormComponent
@@ -162,6 +170,7 @@ export const routes: Routes = [
       {
         path: 'garage-upgrades/:id/edit',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/garage-upgrades/garage-upgrade-form.component').then(
             (m) => m.GarageUpgradeFormComponent
@@ -184,6 +193,7 @@ export const routes: Routes = [
       {
         path: 'championships/new',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/championships/championship-form.component').then(
             (m) => m.ChampionshipFormComponent
@@ -192,6 +202,7 @@ export const routes: Routes = [
       {
         path: 'championships/:id/edit',
         canActivate: [hostGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/championships/championship-form.component').then(
             (m) => m.ChampionshipFormComponent

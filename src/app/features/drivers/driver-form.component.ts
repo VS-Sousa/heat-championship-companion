@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { toUserMessage } from '../../core/utils/user-facing-error';
+import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 
 @Component({
   selector: 'app-driver-form',
@@ -17,7 +18,7 @@ import { toUserMessage } from '../../core/utils/user-facing-error';
   templateUrl: './driver-form.component.html',
   styleUrl: './drivers.component.css',
 })
-export class DriverFormComponent implements OnInit {
+export class DriverFormComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly driversService = inject(DriversService);
@@ -45,6 +46,9 @@ export class DriverFormComponent implements OnInit {
   favoriteCarId = '';
   favoriteNumber: number | null = null;
   favoriteAbbreviation = '';
+
+  private pristineSnapshot = '';
+  private bypassUnsavedCheck = false;
 
   async ngOnInit(): Promise<void> {
     await this.load();
@@ -77,7 +81,25 @@ export class DriverFormComponent implements OnInit {
       this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
+      this.pristineSnapshot = this.captureSnapshot();
     }
+  }
+
+  private captureSnapshot(): string {
+    return JSON.stringify({
+      name: this.name,
+      nickname: this.nickname,
+      isLegend: this.isLegend,
+      fixedCarId: this.fixedCarId,
+      favoriteCarId: this.favoriteCarId,
+      favoriteNumber: this.favoriteNumber,
+      favoriteAbbreviation: this.favoriteAbbreviation,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.bypassUnsavedCheck || this.loading()) return false;
+    return this.captureSnapshot() !== this.pristineSnapshot;
   }
 
   carColor(id?: string): string {
@@ -155,6 +177,7 @@ export class DriverFormComponent implements OnInit {
       } else {
         await this.driversService.create(payload);
       }
+      this.bypassUnsavedCheck = true;
       await this.router.navigate(['/drivers']);
     } catch (err) {
       this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));

@@ -49,8 +49,8 @@
   @if (step() === 1) {
     <form class="space-y-6" (ngSubmit)="saveAndContinue()">
       <section class="heat-panel grid gap-4 p-4 sm:p-5 md:grid-cols-2">
-        <div>
-          <label class="heat-label">{{ 'logRace.mode' | t }}</label>
+        <fieldset class="heat-fieldset">
+          <legend class="heat-label px-0">{{ 'logRace.mode' | t }}</legend>
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -77,7 +77,7 @@
               {{ 'logRace.standalone' | t }}
             </button>
           </div>
-        </div>
+        </fieldset>
 
         @if (raceType() === 'championship') {
           <div>
@@ -277,8 +277,12 @@
               <div
                 class="grid grid-cols-2 items-center gap-3 rounded-sm border border-heat-border bg-heat-steel/40 p-3 md:grid-cols-5"
               >
-                <div class="col-span-2 min-w-0 md:col-span-2">
-                  <p class="heat-label">{{ 'logRace.driver' | t }}</p>
+                <div
+                  class="col-span-2 min-w-0 md:col-span-2"
+                  role="group"
+                  [attr.aria-labelledby]="'entry-driver-label-' + i"
+                >
+                  <p class="heat-label" [id]="'entry-driver-label-' + i">{{ 'logRace.driver' | t }}</p>
                   <p class="truncate">
                     <span class="mr-2 font-mono text-heat-yellow">
                       #{{ entryFor(row)?.number }}
@@ -295,8 +299,12 @@
                   </p>
                 </div>
 
-                <div class="col-span-2 min-w-0 md:col-span-1">
-                  <p class="heat-label">{{ 'logRace.car' | t }}</p>
+                <div
+                  class="col-span-2 min-w-0 md:col-span-1"
+                  role="group"
+                  [attr.aria-labelledby]="'entry-car-label-' + i"
+                >
+                  <p class="heat-label" [id]="'entry-car-label-' + i">{{ 'logRace.car' | t }}</p>
                   <p class="flex items-center gap-2 truncate">
                     <span
                       class="h-4 w-4 shrink-0 rounded-full border border-heat-border"
@@ -309,8 +317,8 @@
                   </p>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                  <p class="heat-label">{{ 'logRace.grid' | t }}</p>
+                <fieldset class="heat-fieldset flex flex-col gap-1">
+                  <legend class="heat-label px-0">{{ 'logRace.grid' | t }}</legend>
                   <div class="flex items-center gap-2">
                     <span class="w-8 font-display text-xl text-heat-yellow">P{{ row.gridPosition }}</span>
                     <button
@@ -332,7 +340,7 @@
                       ↓
                     </button>
                   </div>
-                </div>
+                </fieldset>
 
                 <div class="flex items-end justify-end">
                   @if (isSubstituted(row)) {
@@ -357,8 +365,12 @@
                 </div>
 
                 @if (useGarage() && !isLegendDriver(row.driverId)) {
-                  <div class="col-span-2 md:col-span-5">
-                    <p class="heat-label">{{ 'logRace.loadout' | t }}</p>
+                  <div
+                    class="col-span-2 md:col-span-5"
+                    role="group"
+                    [attr.aria-labelledby]="'entry-loadout-label-' + i"
+                  >
+                    <p class="heat-label" [id]="'entry-loadout-label-' + i">{{ 'logRace.loadout' | t }}</p>
                     <div class="flex flex-wrap gap-2">
                       @for (upgradeId of row.loadout; track upgradeId) {
                         <span
@@ -412,8 +424,8 @@
                 </div>
               </div>
 
-              <div class="flex flex-col gap-1">
-                <p class="heat-label">{{ 'logRace.grid' | t }}</p>
+              <fieldset class="heat-fieldset flex flex-col gap-1">
+                <legend class="heat-label px-0">{{ 'logRace.grid' | t }}</legend>
                 <div class="flex items-center gap-2">
                   <span class="w-8 font-display text-xl text-heat-yellow">P{{ row.gridPosition }}</span>
                   <button
@@ -435,7 +447,7 @@
                     ↓
                   </button>
                 </div>
-              </div>
+              </fieldset>
 
               <div>
                 <label class="heat-label">{{ 'logRace.entryNumber' | t }}</label>
@@ -541,126 +553,136 @@
           </p>
         </div>
 
-        <p class="heat-label">{{ 'telemetry.selectDriver' | t }}</p>
-        <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          @for (driver of raceDrivers(); track driver.id) {
-            <button
-              type="button"
-              class="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-sm border-2 px-2 py-3 text-center transition active:scale-[0.98]"
-              [ngClass]="
-                liveDriverId() === driver.id
-                  ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
-                  : 'border-heat-border bg-heat-steel/40 text-heat-ink'
-              "
-              (click)="selectLiveDriver(driver.id)"
-            >
-              <span class="flex items-center gap-2">
-                <span
-                  class="h-3 w-3 rounded-full border border-heat-border"
-                  [style.backgroundColor]="carColorForDriver(driver.id)"
-                ></span>
-              </span>
-              <span class="font-display text-lg leading-tight tracking-wider">
-                {{ driverShortLabel(driver) }}
-              </span>
-              <span class="font-mono text-xs text-heat-muted">{{ eventCount(driver.id) }}</span>
-            </button>
-          }
-        </div>
-
-        <p class="heat-label">{{ 'telemetry.selectEvent' | t }}</p>
-        <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          @for (type of eventTypes; track type) {
-            <button
-              type="button"
-              class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
-              [ngClass]="
-                liveEventType() === type
-                  ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
-                  : 'border-heat-border bg-heat-steel/40 text-heat-muted'
-              "
-              (click)="selectEventType(type)"
-            >
-              {{ 'telemetry.' + type | t }}
-            </button>
-          }
-        </div>
-
-        @if (needsTarget()) {
-          <p class="heat-label">{{ 'telemetry.selectTarget' | t }}</p>
-          <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            @for (driver of slipstreamTargets(); track driver.id) {
+        <fieldset class="heat-fieldset mb-5">
+          <legend class="heat-label px-0">{{ 'telemetry.selectDriver' | t }}</legend>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            @for (driver of raceDrivers(); track driver.id) {
               <button
                 type="button"
-                class="min-h-[3.5rem] rounded-sm border-2 px-2 py-2 text-center transition active:scale-[0.98]"
+                class="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-sm border-2 px-2 py-3 text-center transition active:scale-[0.98]"
                 [ngClass]="
-                  liveTargetDriverId() === driver.id
+                  liveDriverId() === driver.id
                     ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
                     : 'border-heat-border bg-heat-steel/40 text-heat-ink'
                 "
-                (click)="liveTargetDriverId.set(driver.id)"
+                (click)="selectLiveDriver(driver.id)"
               >
-                {{ driverShortLabel(driver) }}
+                <span class="flex items-center gap-2">
+                  <span
+                    class="h-3 w-3 rounded-full border border-heat-border"
+                    [style.backgroundColor]="carColorForDriver(driver.id)"
+                  ></span>
+                </span>
+                <span class="font-display text-lg leading-tight tracking-wider">
+                  {{ driverShortLabel(driver) }}
+                </span>
+                <span class="font-mono text-xs text-heat-muted">{{ eventCount(driver.id) }}</span>
               </button>
             }
           </div>
-        }
+        </fieldset>
 
-        @if (needsCorner()) {
-          <p class="heat-label">{{ 'telemetry.selectCorner' | t }}</p>
-          @if (!displayCorners().length) {
-            <p class="mb-5 text-sm text-heat-muted">{{ 'telemetry.noCorners' | t }}</p>
-          } @else {
-            <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              @for (item of displayCorners(); track item.corner.order) {
+        <fieldset class="heat-fieldset mb-5">
+          <legend class="heat-label px-0">{{ 'telemetry.selectEvent' | t }}</legend>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            @for (type of eventTypes; track type) {
+              <button
+                type="button"
+                class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
+                [ngClass]="
+                  liveEventType() === type
+                    ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
+                    : 'border-heat-border bg-heat-steel/40 text-heat-muted'
+                "
+                (click)="selectEventType(type)"
+              >
+                {{ 'telemetry.' + type | t }}
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        @if (needsTarget()) {
+          <fieldset class="heat-fieldset mb-5">
+            <legend class="heat-label px-0">{{ 'telemetry.selectTarget' | t }}</legend>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              @for (driver of slipstreamTargets(); track driver.id) {
                 <button
                   type="button"
-                  class="min-h-[3.5rem] rounded-sm border-2 px-2 py-2 text-left transition active:scale-[0.98]"
+                  class="min-h-[3.5rem] rounded-sm border-2 px-2 py-2 text-center transition active:scale-[0.98]"
                   [ngClass]="
-                    liveCornerOrder() === item.corner.order
+                    liveTargetDriverId() === driver.id
                       ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
                       : 'border-heat-border bg-heat-steel/40 text-heat-ink'
                   "
-                  (click)="liveCornerOrder.set(item.corner.order)"
+                  (click)="liveTargetDriverId.set(driver.id)"
                 >
-                  <span class="block text-sm leading-tight">
-                    {{ cornerLabel(item.corner.name, item.raceOrder) }}
-                  </span>
-                  <span class="mt-1 block font-mono text-xs text-heat-muted">
-                    {{ 'tracks.cornerMaxSpeed' | t }} {{ item.corner.maxSpeed }}
-                  </span>
+                  {{ driverShortLabel(driver) }}
                 </button>
               }
             </div>
-          }
+          </fieldset>
+        }
 
-          <p class="heat-label">{{ 'telemetry.selectOutcome' | t }}</p>
-          <div class="mb-5 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
-              [ngClass]="
-                liveCornerOutcome() === 'clean'
-                  ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
-                  : 'border-heat-border bg-heat-steel/40 text-heat-muted'
-              "
-              (click)="liveCornerOutcome.set('clean')"
-            >
-              {{ 'telemetry.outcome.clean' | t }}
-            </button>
-            <button
-              type="button"
-              class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
-              [ngClass]="
-                liveCornerOutcome() === 'spin'
-                  ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
-                  : 'border-heat-border bg-heat-steel/40 text-heat-muted'
-              "
-              (click)="liveCornerOutcome.set('spin')"
-            >
-              {{ 'telemetry.outcome.spin' | t }}
-            </button>
-          </div>
+        @if (needsCorner()) {
+          <fieldset class="heat-fieldset mb-5">
+            <legend class="heat-label px-0">{{ 'telemetry.selectCorner' | t }}</legend>
+            @if (!displayCorners().length) {
+              <p class="text-sm text-heat-muted">{{ 'telemetry.noCorners' | t }}</p>
+            } @else {
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                @for (item of displayCorners(); track item.corner.order) {
+                  <button
+                    type="button"
+                    class="min-h-[3.5rem] rounded-sm border-2 px-2 py-2 text-left transition active:scale-[0.98]"
+                    [ngClass]="
+                      liveCornerOrder() === item.corner.order
+                        ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
+                        : 'border-heat-border bg-heat-steel/40 text-heat-ink'
+                    "
+                    (click)="liveCornerOrder.set(item.corner.order)"
+                  >
+                    <span class="block text-sm leading-tight">
+                      {{ cornerLabel(item.corner.name, item.raceOrder) }}
+                    </span>
+                    <span class="mt-1 block font-mono text-xs text-heat-muted">
+                      {{ 'tracks.cornerMaxSpeed' | t }} {{ item.corner.maxSpeed }}
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+          </fieldset>
+
+          <fieldset class="heat-fieldset mb-5">
+            <legend class="heat-label px-0">{{ 'telemetry.selectOutcome' | t }}</legend>
+            <div class="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
+                [ngClass]="
+                  liveCornerOutcome() === 'clean'
+                    ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
+                    : 'border-heat-border bg-heat-steel/40 text-heat-muted'
+                "
+                (click)="liveCornerOutcome.set('clean')"
+              >
+                {{ 'telemetry.outcome.clean' | t }}
+              </button>
+              <button
+                type="button"
+                class="min-h-[3.5rem] rounded-sm border-2 px-3 py-3 text-sm uppercase tracking-[0.12em] transition active:scale-[0.98]"
+                [ngClass]="
+                  liveCornerOutcome() === 'spin'
+                    ? 'border-heat-yellow bg-heat-yellow/20 text-heat-yellow'
+                    : 'border-heat-border bg-heat-steel/40 text-heat-muted'
+                "
+                (click)="liveCornerOutcome.set('spin')"
+              >
+                {{ 'telemetry.outcome.spin' | t }}
+              </button>
+            </div>
+          </fieldset>
         }
 
         @if (needsValue()) {

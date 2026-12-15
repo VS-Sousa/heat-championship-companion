@@ -9,6 +9,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
 import { countryOptions, resolveCountryCode } from '../../core/data/countries';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { toUserMessage } from '../../core/utils/user-facing-error';
+import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 
 @Component({
   selector: 'app-track-form',
@@ -17,7 +18,7 @@ import { toUserMessage } from '../../core/utils/user-facing-error';
   templateUrl: './track-form.component.html',
   styleUrl: './tracks.component.css',
 })
-export class TrackFormComponent implements OnInit {
+export class TrackFormComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly tracksService = inject(TracksService);
@@ -39,6 +40,9 @@ export class TrackFormComponent implements OnInit {
   lengthSpaces: number | null = null;
   laps: number | null = null;
   corners: TrackCorner[] = [];
+
+  private pristineSnapshot = '';
+  private bypassUnsavedCheck = false;
 
   async ngOnInit(): Promise<void> {
     await this.load();
@@ -66,7 +70,23 @@ export class TrackFormComponent implements OnInit {
       this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
+      this.pristineSnapshot = this.captureSnapshot();
     }
+  }
+
+  private captureSnapshot(): string {
+    return JSON.stringify({
+      name: this.name,
+      country: this.country,
+      lengthSpaces: this.lengthSpaces,
+      laps: this.laps,
+      corners: this.corners,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.bypassUnsavedCheck || this.loading()) return false;
+    return this.captureSnapshot() !== this.pristineSnapshot;
   }
 
   addCorner(): void {
@@ -137,6 +157,7 @@ export class TrackFormComponent implements OnInit {
       } else {
         await this.tracksService.create(payload);
       }
+      this.bypassUnsavedCheck = true;
       await this.router.navigate(['/tracks']);
     } catch (err) {
       this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));

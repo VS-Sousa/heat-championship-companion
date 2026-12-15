@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { toUserMessage } from '../../core/utils/user-facing-error';
+import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 
 @Component({
   selector: 'app-association-form',
@@ -16,7 +17,7 @@ import { toUserMessage } from '../../core/utils/user-facing-error';
   imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent],
   templateUrl: './association-form.component.html',
 })
-export class AssociationFormComponent implements OnInit {
+export class AssociationFormComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly associationsService = inject(AssociationsService);
@@ -53,6 +54,9 @@ export class AssociationFormComponent implements OnInit {
 
   name = '';
 
+  private pristineSnapshot = '';
+  private bypassUnsavedCheck = false;
+
   async ngOnInit(): Promise<void> {
     await this.load();
   }
@@ -81,7 +85,20 @@ export class AssociationFormComponent implements OnInit {
       this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
+      this.pristineSnapshot = this.captureSnapshot();
     }
+  }
+
+  private captureSnapshot(): string {
+    return JSON.stringify({
+      name: this.name,
+      selectedMemberIds: [...this.selectedMemberIds()].sort(),
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.bypassUnsavedCheck || this.loading()) return false;
+    return this.captureSnapshot() !== this.pristineSnapshot;
   }
 
   fieldError(field: string): string | null {
@@ -128,6 +145,7 @@ export class AssociationFormComponent implements OnInit {
         ? await this.associationsService.update(this.editingId, payload)
         : await this.associationsService.create(payload);
       await this.associationsService.setMembers(saved.id, this.selectedMemberIds());
+      this.bypassUnsavedCheck = true;
       await this.router.navigate(['/associations']);
     } catch (err) {
       this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));

@@ -28,7 +28,20 @@
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
           <label class="heat-label" for="guName">{{ 'garage.name' | t }}</label>
-          <input id="guName" class="heat-input" name="name" [(ngModel)]="name" />
+          <input
+            id="guName"
+            class="heat-input"
+            [class.heat-input--error]="!!fieldError('name')"
+            name="name"
+            [(ngModel)]="name"
+            (ngModelChange)="fieldError('name') && validateField('name')"
+            (blur)="validateField('name')"
+            [attr.aria-invalid]="!!fieldError('name')"
+            [attr.aria-describedby]="fieldError('name') ? 'guName-error' : null"
+          />
+          @if (fieldError('name'); as err) {
+            <p id="guName-error" class="heat-field-error" role="alert">{{ err }}</p>
+          }
         </div>
         <div>
           <label class="heat-label" for="guSet">{{ 'garage.set' | t }}</label>

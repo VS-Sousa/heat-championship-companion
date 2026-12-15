@@ -32,11 +32,17 @@
         <input
           id="cName"
           class="heat-input"
+          [class.heat-input--error]="!!fieldError('name')"
           name="name"
-          required
           [ngModel]="name()"
-          (ngModelChange)="name.set($event)"
+          (ngModelChange)="name.set($event); fieldError('name') && validateField('name')"
+          (blur)="validateField('name')"
+          [attr.aria-invalid]="!!fieldError('name')"
+          [attr.aria-describedby]="fieldError('name') ? 'cName-error' : null"
         />
+        @if (fieldError('name'); as err) {
+          <p id="cName-error" class="heat-field-error" role="alert">{{ err }}</p>
+        }
       </div>
 
       <div>
@@ -47,9 +53,13 @@
           inputId="cScoring"
           name="scoringSystemId"
           [ngModel]="scoringSystemId()"
-          (ngModelChange)="scoringSystemId.set($event)"
+          (ngModelChange)="onScoringSystemChange($event)"
           [options]="scoringSystemOptions()"
+          [class.heat-input--error]="!!fieldError('scoringSystemId')"
         />
+        @if (fieldError('scoringSystemId'); as err) {
+          <p id="cScoring-error" class="heat-field-error" role="alert">{{ err }}</p>
+        }
         @if (selectedScoringSystem(); as scoring) {
           <div class="mt-2 rounded-sm border border-heat-border bg-heat-steel/40 p-3">
             <p class="heat-label mb-1">{{ 'championships.scoringDetails' | t }}</p>
@@ -64,7 +74,7 @@
         }
       </div>
 
-      <div>
+      <div id="cCars" tabindex="-1">
         <p class="heat-label">
           {{ 'championships.cars' | t }}
           @if (!isEdit) {
@@ -101,6 +111,9 @@
             <p class="text-sm text-heat-muted">{{ 'championships.noCars' | t }}</p>
           }
         </div>
+        @if (!isEdit && fieldError('cars'); as err) {
+          <p id="cCars-error" class="heat-field-error" role="alert">{{ err }}</p>
+        }
       </div>
 
       @if (!isEdit) {

@@ -13,6 +13,7 @@ import {
   MODIFIER_TIMINGS,
   MODIFIER_TYPES,
 } from './garage-upgrade.constants';
+import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 
 @Component({
   selector: 'app-garage-upgrade-form',
@@ -20,7 +21,7 @@ import {
   imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent],
   templateUrl: './garage-upgrade-form.component.html',
 })
-export class GarageUpgradeFormComponent implements OnInit {
+export class GarageUpgradeFormComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(GarageUpgradesService);
@@ -38,6 +39,7 @@ export class GarageUpgradeFormComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly notFound = signal(false);
+  readonly fieldErrors = signal<Record<string, string>>({});
 
   name = '';
   set: GarageUpgrade['set'] = 'basegame';
@@ -48,6 +50,9 @@ export class GarageUpgradeFormComponent implements OnInit {
   summary = '';
   ruleText = '';
   modifiers: GarageUpgradeModifier[] = [];
+
+  private pristineSnapshot = '';
+  private bypassUnsavedCheck = false;
 
   async ngOnInit(): Promise<void> {
     await this.load();
@@ -79,7 +84,49 @@ export class GarageUpgradeFormComponent implements OnInit {
       this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
+      this.pristineSnapshot = this.captureSnapshot();
     }
+  }
+
+  private captureSnapshot(): string {
+    return JSON.stringify({
+      name: this.name,
+      set: this.set,
+      tier: this.tier,
+      speedSummary: this.speedSummary,
+      speedOptionsText: this.speedOptionsText,
+      tagsText: this.tagsText,
+      summary: this.summary,
+      ruleText: this.ruleText,
+      modifiers: this.modifiers,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.bypassUnsavedCheck || this.loading()) return false;
+    return this.captureSnapshot() !== this.pristineSnapshot;
+  }
+
+  fieldError(field: string): string | null {
+    return this.fieldErrors()[field] ?? null;
+  }
+
+  validateField(field: 'name'): boolean {
+    const message =
+      field === 'name' && !this.name.trim()
+        ? this.i18n.t('common.fieldRequired')
+        : null;
+    this.fieldErrors.update((errors) => {
+      const next = { ...errors };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+    return !message;
+  }
+
+  private validateForm(): boolean {
+    return this.validateField('name');
   }
 
   addModifier(): void {
@@ -138,17 +185,19 @@ export class GarageUpgradeFormComponent implements OnInit {
   async save(): Promise<void> {
     if (this.saving()) return;
     this.error.set(null);
+    if (!this.validateForm()) {
+      queueMicrotask(() => document.getElementById('guName')?.focus());
+      return;
+    }
     this.saving.set(true);
     try {
       const payload = this.buildPayload();
-      if (!payload.name) {
-        throw new Error(this.i18n.t('garage.errorRequired'));
-      }
       if (this.editingId) {
         await this.service.update(this.editingId, payload);
       } else {
         await this.service.create(payload);
       }
+      this.bypassUnsavedCheck = true;
       await this.router.navigate(['/garage-upgrades']);
     } catch (err) {
       this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));

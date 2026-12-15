@@ -18,6 +18,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { toUserMessage } from '../../core/utils/user-facing-error';
+import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 
 interface CalendarDraft {
   roundNumber: number;
@@ -38,7 +39,7 @@ interface CalendarDraft {
   templateUrl: './championship-form.component.html',
   styleUrl: './championships.component.css',
 })
-export class ChampionshipFormComponent implements OnInit {
+export class ChampionshipFormComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly championshipsService = inject(ChampionshipsService);
@@ -58,6 +59,7 @@ export class ChampionshipFormComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly notFound = signal(false);
+  readonly fieldErrors = signal<Record<string, string>>({});
 
   readonly name = signal('');
   readonly scoringSystemId = signal('');
@@ -69,6 +71,9 @@ export class ChampionshipFormComponent implements OnInit {
   readonly raffleRoundIndex = signal<number | null>(null);
 
   private existing: Championship | null = null;
+
+  private pristineSnapshot = '';
+  private bypassUnsavedCheck = false;
 
   readonly successionOptions = computed(() => {
     this.i18n.lang();
@@ -129,6 +134,7 @@ export class ChampionshipFormComponent implements OnInit {
         }
         if (!existing.isActive || existing.finishedAt) {
           this.error.set(this.i18n.t('championships.errorFinalizedLocked'));
+          this.bypassUnsavedCheck = true;
           await this.router.navigate(['/championships', existing.id]);
           return;
         }
@@ -145,7 +151,60 @@ export class ChampionshipFormComponent implements OnInit {
       this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
+      this.pristineSnapshot = this.captureSnapshot();
     }
+  }
+
+  private captureSnapshot(): string {
+    return JSON.stringify({
+      name: this.name(),
+      scoringSystemId: this.scoringSystemId(),
+      useGarage: this.useGarage(),
+      carIds: [...this.carIds()].sort(),
+      successionOfId: this.successionOfId(),
+      calendar: this.calendar(),
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.bypassUnsavedCheck || this.loading()) return false;
+    return this.captureSnapshot() !== this.pristineSnapshot;
+  }
+
+  fieldError(field: string): string | null {
+    return this.fieldErrors()[field] ?? null;
+  }
+
+  validateField(field: 'name' | 'scoringSystemId' | 'cars'): boolean {
+    let message: string | null = null;
+    if (field === 'name' && !this.name().trim()) {
+      message = this.i18n.t('championships.errorNameRequired');
+    }
+    if (field === 'scoringSystemId' && !this.selectedScoringSystem()) {
+      message = this.i18n.t('championships.errorScoringRequired');
+    }
+    if (field === 'cars' && !this.isEdit && !this.carIds().length) {
+      message = this.i18n.t('championships.errorCarsRequired');
+    }
+    this.fieldErrors.update((errors) => {
+      const next = { ...errors };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+    return !message;
+  }
+
+  private validateForm(): boolean {
+    const nameOk = this.validateField('name');
+    const scoringOk = this.validateField('scoringSystemId');
+    const carsOk = this.isEdit || this.validateField('cars');
+    return nameOk && scoringOk && carsOk;
+  }
+
+  onScoringSystemChange(id: string): void {
+    this.scoringSystemId.set(id);
+    this.validateField('scoringSystemId');
   }
 
   isCarSelected(carId: string): boolean {
@@ -159,6 +218,7 @@ export class ChampionshipFormComponent implements OnInit {
     if (!checked && has) {
       this.carIds.update((ids) => ids.filter((id) => id !== carId));
     }
+    this.validateField('cars');
   }
 
   addRound(): void {
@@ -200,18 +260,20 @@ export class ChampionshipFormComponent implements OnInit {
   async save(): Promise<void> {
     if (this.saving()) return;
     this.error.set(null);
+    if (!this.validateForm()) {
+      queueMicrotask(() => {
+        const first =
+          (this.fieldError('name') && document.getElementById('cName')) ||
+          (this.fieldError('scoringSystemId') && document.getElementById('cScoring')) ||
+          (this.fieldError('cars') && document.getElementById('cCars')) ||
+          null;
+        first?.focus();
+      });
+      return;
+    }
     try {
       const name = this.name().trim();
-      if (!name) {
-        throw new Error(this.i18n.t('championships.errorNameRequired'));
-      }
-      const scoring = this.selectedScoringSystem();
-      if (!scoring) {
-        throw new Error(this.i18n.t('championships.errorScoringRequired'));
-      }
-      if (!this.isEdit && !this.carIds().length) {
-        throw new Error(this.i18n.t('championships.errorCarsRequired'));
-      }
+      const scoring = this.selectedScoringSystem()!;
       const pointSystem = [...scoring.points];
       if (!pointSystem.length) {
         throw new Error('Point system must include at least one value.');
@@ -251,6 +313,7 @@ export class ChampionshipFormComponent implements OnInit {
           calendar,
         });
       }
+      this.bypassUnsavedCheck = true;
       await this.router.navigate(['/championships']);
     } catch (err) {
       this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));

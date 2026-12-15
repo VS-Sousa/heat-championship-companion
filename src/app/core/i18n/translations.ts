@@ -422,6 +422,11 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'common.confirmDisconnectMessage':
       'Deseja desconectar da liga? Será necessário conectar de novo para continuar.',
     'common.disconnectConfirm': 'Desconectar da liga',
+    'common.confirmDiscardTitle': 'Descartar alterações',
+    'common.confirmDiscardMessage':
+      'Deseja sair sem salvar? As alterações não salvas serão perdidas.',
+    'common.discardChanges': 'Descartar alterações',
+    'common.keepEditing': 'Continuar editando',
     'notFound.title': 'Página não encontrada',
     'notFound.lead':
       'Esse endereço não existe ou a página foi movida. Voltar ao início ou ao painel da liga.',
@@ -1115,6 +1120,11 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'common.confirmDisconnectMessage':
       'Disconnect from the league? A new connection will be required to continue.',
     'common.disconnectConfirm': 'Disconnect from league',
+    'common.confirmDiscardTitle': 'Discard changes',
+    'common.confirmDiscardMessage':
+      'Leave without saving? Unsaved changes will be lost.',
+    'common.discardChanges': 'Discard changes',
+    'common.keepEditing': 'Keep editing',
     'notFound.title': 'Page not found',
     'notFound.lead':
       'This address does not exist or the page moved. Go home or open the league dashboard.',

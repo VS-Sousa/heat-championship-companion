@@ -130,6 +130,7 @@ export class ChampionshipDetailComponent implements OnInit {
   readonly previousChampionId = signal<string | null>(null);
   readonly computingTitleFight = signal(false);
   readonly entryError = signal<string | null>(null);
+  readonly entryFieldErrors = signal<Record<string, string>>({});
   readonly savingEntry = signal(false);
   readonly progression = signal<ChampionshipProgression>({
     rounds: [],
@@ -322,6 +323,28 @@ export class ChampionshipDetailComponent implements OnInit {
         this.cancelEditPlanned();
         void this.load(id);
       });
+
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get('tab')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((tab) => {
+        this.detailTab.set(this.parseDetailTab(tab));
+      });
+  }
+
+  private parseDetailTab(raw: string | null): DetailTab {
+    if (
+      raw === 'standings' ||
+      raw === 'calendar' ||
+      raw === 'paddock' ||
+      raw === 'legacy'
+    ) {
+      return raw;
+    }
+    return 'standings';
   }
 
   trackName(id?: string): string {
@@ -336,7 +359,14 @@ export class ChampionshipDetailComponent implements OnInit {
   }
 
   setDetailTab(tab: DetailTab): void {
+    if (this.detailTab() === tab) return;
     this.detailTab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   setStandingsView(view: StandingsView): void {
@@ -407,6 +437,8 @@ export class ChampionshipDetailComponent implements OnInit {
     if (!this.entryAbbreviation().trim() && driver.favoriteAbbreviation) {
       this.entryAbbreviation.set(driver.favoriteAbbreviation);
     }
+    if (this.entryFieldError('driver')) this.validateEntryField('driver');
+    if (this.entryFieldError('car')) this.validateEntryField('car');
   }
 
   resetEntryForm(): void {
@@ -416,6 +448,7 @@ export class ChampionshipDetailComponent implements OnInit {
     this.entryNumber.set(null);
     this.entryAbbreviation.set('');
     this.entryError.set(null);
+    this.entryFieldErrors.set({});
   }
 
   startEditEntry(entry: ChampionshipEntry): void {
@@ -426,34 +459,90 @@ export class ChampionshipDetailComponent implements OnInit {
     this.entryNumber.set(entry.number);
     this.entryAbbreviation.set(entry.abbreviation);
     this.entryError.set(null);
+    this.entryFieldErrors.set({});
+  }
+
+  entryFieldError(field: string): string | null {
+    return this.entryFieldErrors()[field] ?? null;
+  }
+
+  validateEntryField(
+    field: 'driver' | 'car' | 'number' | 'abbreviation'
+  ): boolean {
+    let message: string | null = null;
+    if (field === 'driver' && !this.entryDriverId()) {
+      message = this.i18n.t('common.fieldRequired');
+    }
+    if (field === 'car') {
+      const driver = this.selectedEntryDriver();
+      const carId = this.entryCarId();
+      if (!carId) {
+        message = this.i18n.t('common.fieldRequired');
+      } else if (
+        driver?.isLegend &&
+        driver.fixedCarId &&
+        carId !== driver.fixedCarId
+      ) {
+        message = this.i18n.t('championships.errorLegendCar');
+      }
+    }
+    if (field === 'number') {
+      const number = Number(this.entryNumber());
+      if (!Number.isInteger(number) || number < 1) {
+        message = this.i18n.t('championships.errorEntryNumber');
+      }
+    }
+    if (field === 'abbreviation' && !this.entryAbbreviation().trim()) {
+      message = this.i18n.t('championships.errorEntryAbbreviation');
+    }
+    this.entryFieldErrors.update((errors) => {
+      const next = { ...errors };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+    return !message;
+  }
+
+  private validateEntryFields(): boolean {
+    const driverOk = this.validateEntryField('driver');
+    const carOk = this.validateEntryField('car');
+    const numberOk = this.validateEntryField('number');
+    const abbrOk = this.validateEntryField('abbreviation');
+    return driverOk && carOk && numberOk && abbrOk;
   }
 
   private async validateEntryDraft(
     c: Championship
-  ): Promise<{ driverId: string; carId: string; number: number; abbreviation: string }> {
-    const driver = this.selectedEntryDriver();
+  ): Promise<{ driverId: string; carId: string; number: number; abbreviation: string } | null> {
+    if (!this.validateEntryFields()) return null;
+
+    const driver = this.selectedEntryDriver()!;
     const carId = this.entryCarId();
-    if (!driver || !carId) throw new Error(this.i18n.t('logRace.errorDriverCar'));
-    if (driver.isLegend && driver.fixedCarId && carId !== driver.fixedCarId) {
-      throw new Error(this.i18n.t('championships.errorLegendCar'));
-    }
     const number = Number(this.entryNumber());
-    if (!Number.isInteger(number) || number < 1) {
-      throw new Error(this.i18n.t('championships.errorEntryNumber'));
-    }
     const abbreviation = this.entryAbbreviation().trim().toUpperCase();
-    if (!abbreviation) {
-      throw new Error(this.i18n.t('championships.errorEntryAbbreviation'));
-    }
     const others = this.entries().filter((e) => e.driverId !== driver.id);
+
     if (others.some((e) => e.carId === carId)) {
-      throw new Error(this.i18n.t('championships.errorEntryCarTaken'));
+      this.entryFieldErrors.update((errors) => ({
+        ...errors,
+        car: this.i18n.t('championships.errorEntryCarTaken'),
+      }));
+      return null;
     }
     if (others.some((e) => e.number === number)) {
-      throw new Error(this.i18n.t('championships.errorEntryNumberTaken'));
+      this.entryFieldErrors.update((errors) => ({
+        ...errors,
+        number: this.i18n.t('championships.errorEntryNumberTaken'),
+      }));
+      return null;
     }
     if (others.some((e) => e.abbreviation.toUpperCase() === abbreviation)) {
-      throw new Error(this.i18n.t('championships.errorEntryAbbreviationTaken'));
+      this.entryFieldErrors.update((errors) => ({
+        ...errors,
+        abbreviation: this.i18n.t('championships.errorEntryAbbreviationTaken'),
+      }));
+      return null;
     }
     if (number === 1 && !driver.isLegend) {
       const champion = await this.championshipsService.getPreviousSeriesChampionDriverId(
@@ -462,7 +551,11 @@ export class ChampionshipDetailComponent implements OnInit {
       );
       this.previousChampionId.set(champion);
       if (champion !== driver.id) {
-        throw new Error(this.i18n.t('championships.errorNumberOne'));
+        this.entryFieldErrors.update((errors) => ({
+          ...errors,
+          number: this.i18n.t('championships.errorNumberOne'),
+        }));
+        return null;
       }
     }
     return { driverId: driver.id, carId, number, abbreviation };
@@ -475,6 +568,19 @@ export class ChampionshipDetailComponent implements OnInit {
     this.savingEntry.set(true);
     try {
       const draft = await this.validateEntryDraft(c);
+      if (!draft) {
+        queueMicrotask(() => {
+          const focusId = this.entryFieldError('driver')
+            ? 'entryDriver'
+            : this.entryFieldError('car')
+              ? 'entryCar'
+              : this.entryFieldError('number')
+                ? 'entryNumber'
+                : 'entryAbbr';
+          document.getElementById(focusId)?.focus();
+        });
+        return;
+      }
       await this.championshipsService.upsertEntry(c.id, draft);
       this.resetEntryForm();
       await this.refreshEntries(c.id);

@@ -414,6 +414,9 @@
               [options]="entryDriverOptions()"
               [placeholder]="'logRace.select' | t"
             />
+            @if (entryFieldError('driver'); as msg) {
+              <p id="entryDriver-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div class="col-span-2 md:col-span-2">
             <label class="heat-label" for="entryCar">{{ 'logRace.car' | t }}</label>
@@ -421,34 +424,61 @@
               inputId="entryCar"
               name="entryCar"
               [ngModel]="entryCarId()"
-              (ngModelChange)="entryCarId.set($event)"
+              (ngModelChange)="
+                entryCarId.set($event); entryFieldError('car') && validateEntryField('car')
+              "
               [disabled]="!!selectedEntryDriver()?.isLegend && !!selectedEntryDriver()?.fixedCarId"
               [options]="entryCarOptions()"
               [placeholder]="'logRace.select' | t"
             />
+            @if (entryFieldError('car'); as msg) {
+              <p id="entryCar-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div>
             <label class="heat-label" for="entryNumber">{{ 'championships.entryNumber' | t }}</label>
             <input
               id="entryNumber"
               class="heat-input font-mono"
+              [class.heat-input--error]="!!entryFieldError('number')"
               type="number"
               min="1"
               name="entryNumber"
               [ngModel]="entryNumber()"
-              (ngModelChange)="entryNumber.set($event === null || $event === '' ? null : +$event)"
+              (ngModelChange)="
+                entryNumber.set($event === null || $event === '' ? null : +$event);
+                entryFieldError('number') && validateEntryField('number')
+              "
+              (blur)="validateEntryField('number')"
+              [attr.aria-invalid]="!!entryFieldError('number')"
+              [attr.aria-describedby]="entryFieldError('number') ? 'entryNumber-error' : null"
             />
+            @if (entryFieldError('number'); as msg) {
+              <p id="entryNumber-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div>
             <label class="heat-label" for="entryAbbr">{{ 'championships.entryAbbreviation' | t }}</label>
             <input
               id="entryAbbr"
               class="heat-input font-mono uppercase"
+              [class.heat-input--error]="!!entryFieldError('abbreviation')"
               maxlength="4"
               name="entryAbbr"
               [ngModel]="entryAbbreviation()"
-              (ngModelChange)="entryAbbreviation.set($event)"
+              (ngModelChange)="
+                entryAbbreviation.set($event);
+                entryFieldError('abbreviation') && validateEntryField('abbreviation')
+              "
+              (blur)="validateEntryField('abbreviation')"
+              [attr.aria-invalid]="!!entryFieldError('abbreviation')"
+              [attr.aria-describedby]="
+                entryFieldError('abbreviation') ? 'entryAbbr-error' : null
+              "
             />
+            @if (entryFieldError('abbreviation'); as msg) {
+              <p id="entryAbbr-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div class="col-span-2 flex flex-wrap gap-2 md:col-span-6">
             <button type="submit" class="heat-btn-primary text-sm" [disabled]="savingEntry()">
