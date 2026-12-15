@@ -1,0 +1,94 @@
+<div class="heat-page-header">
+  <div class="min-w-0">
+    <p class="heat-subtitle">{{ 'associations.eyebrow' | t }}</p>
+    <h1 class="heat-title">
+      {{ (isEdit ? 'associations.edit' : 'associations.add') | t }}
+    </h1>
+  </div>
+  <a routerLink="/associations" class="heat-btn-secondary w-full text-center sm:w-auto">
+    {{ 'associations.back' | t }}
+  </a>
+</div>
+
+@if (error()) {
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    {{ error() }}
+  </div>
+}
+
+<section class="heat-panel p-4 sm:p-5">
+  @if (loading()) {
+    <app-skeleton variant="form" [lines]="5" [label]="'common.loadingLabel' | t" />
+  } @else if (!notFound()) {
+    <form class="space-y-4" (ngSubmit)="save()">
+      <div>
+        <label class="heat-label" for="assocName">{{ 'associations.name' | t }}</label>
+        <input
+          id="assocName"
+          class="heat-input"
+          [class.heat-input--error]="!!fieldError('name')"
+          name="name"
+          [(ngModel)]="name"
+          (ngModelChange)="fieldError('name') && validateField('name')"
+          (blur)="validateField('name')"
+          [attr.aria-invalid]="!!fieldError('name')"
+          [attr.aria-describedby]="fieldError('name') ? 'assocName-error' : null"
+        />
+        @if (fieldError('name'); as msg) {
+          <p id="assocName-error" class="heat-field-error" role="alert">{{ msg }}</p>
+        }
+      </div>
+      <div>
+        <p class="heat-label">
+          {{ 'associations.members' | t }} ({{ selectedMemberIds().length }})
+        </p>
+        <label class="heat-label sr-only" for="memberSearch">{{ 'associations.searchDrivers' | t }}</label>
+        <input
+          id="memberSearch"
+          class="heat-input mb-2"
+          type="search"
+          name="memberSearch"
+          [ngModel]="memberSearch()"
+          (ngModelChange)="memberSearch.set($event)"
+          [placeholder]="'associations.searchDrivers' | t"
+        />
+        <div
+          class="max-h-60 space-y-1 overflow-y-auto rounded-sm border border-heat-border bg-heat-steel/40 p-2"
+        >
+          @for (driver of filteredHumanDrivers(); track driver.id) {
+            <label class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm">
+              <input
+                type="checkbox"
+                [name]="'member-' + driver.id"
+                [ngModel]="isMember(driver.id)"
+                (ngModelChange)="toggleMember(driver.id, $event)"
+              />
+              {{ formatDriverName(driver) }}
+            </label>
+          } @empty {
+            <p class="text-sm text-heat-muted">
+              @if (humanDrivers().length) {
+                {{ 'associations.noDriversMatch' | t }}
+              } @else {
+                {{ 'associations.noDrivers' | t }}
+              }
+            </p>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <a routerLink="/associations" class="heat-btn-secondary text-center">
+          {{ 'common.cancel' | t }}
+        </a>
+        <button type="submit" class="heat-btn-primary" [disabled]="saving()">
+          {{ saving() ? ('common.saving' | t) : ('associations.save' | t) }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

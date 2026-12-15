@@ -55,6 +55,22 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'drivers/new',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/drivers/driver-form.component').then(
+            (m) => m.DriverFormComponent
+          ),
+      },
+      {
+        path: 'drivers/:id/edit',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/drivers/driver-form.component').then(
+            (m) => m.DriverFormComponent
+          ),
+      },
+      {
         path: 'drivers/:id',
         loadComponent: () =>
           import('./features/drivers/driver-detail.component').then(
@@ -69,6 +85,22 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'tracks/new',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/tracks/track-form.component').then(
+            (m) => m.TrackFormComponent
+          ),
+      },
+      {
+        path: 'tracks/:id/edit',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/tracks/track-form.component').then(
+            (m) => m.TrackFormComponent
+          ),
+      },
+      {
         path: 'tracks/:id',
         loadComponent: () =>
           import('./features/tracks/track-detail.component').then(
@@ -80,6 +112,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/associations/associations.component').then(
             (m) => m.AssociationsComponent
+          ),
+      },
+      {
+        path: 'associations/new',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/associations/association-form.component').then(
+            (m) => m.AssociationFormComponent
+          ),
+      },
+      {
+        path: 'associations/:id/edit',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/associations/association-form.component').then(
+            (m) => m.AssociationFormComponent
           ),
       },
       {
@@ -101,6 +149,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/garage-upgrades/garage-upgrades.component').then(
             (m) => m.GarageUpgradesComponent
+          ),
+      },
+      {
+        path: 'garage-upgrades/new',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/garage-upgrades/garage-upgrade-form.component').then(
+            (m) => m.GarageUpgradeFormComponent
+          ),
+      },
+      {
+        path: 'garage-upgrades/:id/edit',
+        canActivate: [hostGuard],
+        loadComponent: () =>
+          import('./features/garage-upgrades/garage-upgrade-form.component').then(
+            (m) => m.GarageUpgradeFormComponent
           ),
       },
       {
@@ -164,5 +228,11 @@ export const routes: Routes = [
       },
     ],
   },
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    loadComponent: () =>
+      import('./features/not-found/not-found.component').then(
+        (m) => m.NotFoundComponent
+      ),
+  },
 ];

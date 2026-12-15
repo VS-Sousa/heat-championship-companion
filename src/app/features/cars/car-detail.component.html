@@ -16,7 +16,7 @@
 }
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'cars.loading' | t }}</p>
+  <app-skeleton variant="detail" [lines]="5" [label]="'common.loadingLabel' | t" />
 } @else if (car()) {
   <div class="mb-6 flex min-w-0 items-center gap-3 sm:mb-8">
     <span

@@ -18,7 +18,7 @@
 }
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'associations.loading' | t }}</p>
+  <app-skeleton variant="detail" [lines]="5" [label]="'common.loadingLabel' | t" />
 } @else if (association()) {
   <div class="mb-8">
     <p class="heat-subtitle">{{ 'associations.eyebrow' | t }}</p>

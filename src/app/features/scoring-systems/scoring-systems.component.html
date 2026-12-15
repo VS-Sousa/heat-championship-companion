@@ -37,7 +37,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'scoring.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="space-y-3">
       @for (system of systems(); track system.id) {
@@ -102,6 +102,8 @@
   >
     <div
       class="heat-panel my-8 w-full max-w-lg space-y-4 p-5 shadow-xl"
+      tabindex="-1"
+      appFocusTrap
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-start justify-between gap-3">

@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { LocalApiService } from '../../core/services/local-api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -13,6 +13,15 @@ import {
   setStorageModeOverride,
 } from '../../core/data/resolve-storage-mode';
 import { environment } from '../../../environments/environment';
+import { toUserMessage } from '../../core/utils/user-facing-error';
+
+type ConnectField =
+  | 'url'
+  | 'publishableKey'
+  | 'apiBaseUrl'
+  | 'email'
+  | 'username'
+  | 'password';
 
 @Component({
   selector: 'app-connect',
@@ -24,7 +33,6 @@ import { environment } from '../../../environments/environment';
 export class ConnectComponent {
   private readonly supabase = inject(SupabaseService);
   private readonly localApi = inject(LocalApiService);
-  private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
 
   constructor() {
@@ -45,14 +53,103 @@ export class ConnectComponent {
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly fieldErrors = signal<Record<string, string>>({});
 
   selectBackend(backend: 'supabase' | 'local'): void {
     this.backend = backend;
     this.error.set(null);
+    this.fieldErrors.set({});
+  }
+
+  selectMode(mode: 'guest' | 'host'): void {
+    this.mode = mode;
+    this.fieldErrors.set({});
+  }
+
+  fieldError(field: string): string | null {
+    return this.fieldErrors()[field] ?? null;
+  }
+
+  private fieldRequired(field: ConnectField): boolean {
+    if (field === 'url' || field === 'publishableKey') return this.backend === 'supabase';
+    if (field === 'apiBaseUrl') return this.backend === 'local';
+    if (field === 'email') return this.backend === 'supabase' && this.mode === 'host';
+    if (field === 'username') return this.backend === 'local' && this.mode === 'host';
+    if (field === 'password') return this.mode === 'host';
+    return false;
+  }
+
+  private fieldEmpty(field: ConnectField): boolean {
+    switch (field) {
+      case 'url':
+        return !this.url.trim();
+      case 'publishableKey':
+        return !this.publishableKey.trim();
+      case 'apiBaseUrl':
+        return !this.apiBaseUrl.trim();
+      case 'email':
+        return !this.email.trim();
+      case 'username':
+        return !this.username.trim();
+      case 'password':
+        return !this.password;
+      default:
+        return false;
+    }
+  }
+
+  validateField(field: ConnectField): boolean {
+    if (!this.fieldRequired(field)) {
+      this.fieldErrors.update((errors) => {
+        const next = { ...errors };
+        delete next[field];
+        return next;
+      });
+      return true;
+    }
+    const message = this.fieldEmpty(field) ? this.i18n.t('common.fieldRequired') : null;
+    this.fieldErrors.update((errors) => {
+      const next = { ...errors };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+    return !message;
+  }
+
+  private fieldElementId(field: ConnectField): string {
+    if (field === 'password' && this.backend === 'local') return 'localPassword';
+    return field;
+  }
+
+  private activeFields(): ConnectField[] {
+    const fields: ConnectField[] =
+      this.backend === 'supabase' ? ['url', 'publishableKey'] : ['apiBaseUrl'];
+    if (this.mode === 'host') {
+      if (this.backend === 'supabase') fields.push('email');
+      else fields.push('username');
+      fields.push('password');
+    }
+    return fields;
+  }
+
+  private validateAll(): boolean {
+    let ok = true;
+    for (const field of this.activeFields()) {
+      if (!this.validateField(field)) ok = false;
+    }
+    return ok;
   }
 
   async submit(): Promise<void> {
     this.error.set(null);
+    if (!this.validateAll()) {
+      const first = this.activeFields().find((f) => this.fieldError(f));
+      if (first) {
+        queueMicrotask(() => document.getElementById(this.fieldElementId(first))?.focus());
+      }
+      return;
+    }
     this.loading.set(true);
 
     try {
@@ -66,9 +163,7 @@ export class ConnectComponent {
       window.location.href = `${base}#/dashboard`;
       window.location.reload();
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : this.i18n.t('connect.errorFailed')
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('connect.errorFailed')));
     } finally {
       this.loading.set(false);
     }

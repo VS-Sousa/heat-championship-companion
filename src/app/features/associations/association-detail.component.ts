@@ -18,13 +18,20 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-association-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LocalDatePipe, BadgeLeadersPanelComponent],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    LocalDatePipe,
+    BadgeLeadersPanelComponent,
+    SkeletonComponent,
+  ],
   templateUrl: './association-detail.component.html',
 })
 export class AssociationDetailComponent implements OnInit {

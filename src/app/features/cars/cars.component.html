@@ -37,7 +37,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'cars.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="space-y-3">
       @for (car of cars(); track car.id) {
@@ -96,6 +96,8 @@
   >
     <div
       class="heat-panel my-8 w-full max-w-lg space-y-4 p-5 shadow-xl"
+      tabindex="-1"
+      appFocusTrap
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-start justify-between gap-3">
@@ -110,7 +112,20 @@
       <form class="space-y-4" (ngSubmit)="save()">
         <div>
           <label class="heat-label" for="carName">{{ 'cars.name' | t }}</label>
-          <input id="carName" class="heat-input" name="name" [(ngModel)]="name" />
+          <input
+            id="carName"
+            class="heat-input"
+            [class.heat-input--error]="!!fieldError('name')"
+            name="name"
+            [(ngModel)]="name"
+            (ngModelChange)="fieldError('name') && validateField('name')"
+            (blur)="validateField('name')"
+            [attr.aria-invalid]="!!fieldError('name')"
+            [attr.aria-describedby]="fieldError('name') ? 'carName-error' : null"
+          />
+          @if (fieldError('name'); as msg) {
+            <p id="carName-error" class="heat-field-error" role="alert">{{ msg }}</p>
+          }
         </div>
         <div>
           <p class="heat-label">{{ 'cars.color' | t }}</p>

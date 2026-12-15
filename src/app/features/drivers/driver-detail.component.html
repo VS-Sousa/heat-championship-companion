@@ -16,7 +16,7 @@
 }
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'drivers.loading' | t }}</p>
+  <app-skeleton variant="detail" [lines]="5" [label]="'common.loadingLabel' | t" />
 } @else if (driver()) {
   <div class="mb-6 min-w-0 sm:mb-8">
     <p class="heat-subtitle">

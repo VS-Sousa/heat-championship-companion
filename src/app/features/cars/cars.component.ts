@@ -9,7 +9,10 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ColorInputComponent } from '../../shared/components/color-input/color-input.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { FocusTrapDirective } from '../../shared/directives/focus-trap.directive';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 @Component({
   selector: 'app-cars',
@@ -19,7 +22,9 @@ import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive
     TranslatePipe,
     RouterLink,
     EmptyStateComponent,
+    SkeletonComponent,
     DialogEscDirective,
+    FocusTrapDirective,
     ColorInputComponent,
   ],
   templateUrl: './cars.component.html',
@@ -37,6 +42,7 @@ export class CarsComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly formOpen = signal(false);
+  readonly fieldErrors = signal<Record<string, string>>({});
 
   editingId: string | null = null;
   name = '';
@@ -62,6 +68,7 @@ export class CarsComponent implements OnInit {
     this.editingId = null;
     this.name = '';
     this.colorHex = '#E1221C';
+    this.fieldErrors.set({});
   }
 
   startCreate(): void {
@@ -74,6 +81,7 @@ export class CarsComponent implements OnInit {
     this.editingId = car.id;
     this.name = car.name;
     this.colorHex = car.colorHex;
+    this.fieldErrors.set({});
     this.success.set(null);
     this.formOpen.set(true);
   }
@@ -83,9 +91,28 @@ export class CarsComponent implements OnInit {
     this.resetForm();
   }
 
+  fieldError(field: string): string | null {
+    return this.fieldErrors()[field] ?? null;
+  }
+
+  validateField(field: 'name'): boolean {
+    const message = field === 'name' && !this.name.trim() ? this.i18n.t('common.fieldRequired') : null;
+    this.fieldErrors.update((errors) => {
+      const next = { ...errors };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+    return !message;
+  }
+
   async save(): Promise<void> {
     if (this.saving()) return;
     this.error.set(null);
+    if (!this.validateField('name')) {
+      queueMicrotask(() => document.getElementById('carName')?.focus());
+      return;
+    }
     this.saving.set(true);
     try {
       const payload = {
@@ -93,7 +120,6 @@ export class CarsComponent implements OnInit {
         colorHex: this.colorHex,
         colorKey: this.colorHex.toLowerCase(),
       };
-      if (!payload.name) throw new Error(this.i18n.t('common.saveFailed'));
       if (this.editingId) {
         await this.carsService.update(this.editingId, payload);
       } else {
@@ -103,7 +129,7 @@ export class CarsComponent implements OnInit {
       this.success.set(this.i18n.t('common.saved'));
       await this.reload();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.saving.set(false);
     }

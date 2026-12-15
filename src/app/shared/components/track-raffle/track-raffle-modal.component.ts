@@ -1,12 +1,13 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Track } from '../../../core/models/domain.models';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { FocusTrapDirective } from '../../directives/focus-trap.directive';
 import { TrackRaffleComponent } from './track-raffle.component';
 
 @Component({
   selector: 'app-track-raffle-modal',
   standalone: true,
-  imports: [TranslatePipe, TrackRaffleComponent],
+  imports: [TranslatePipe, TrackRaffleComponent, FocusTrapDirective],
   template: `
     <div
       class="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
@@ -16,6 +17,8 @@ import { TrackRaffleComponent } from './track-raffle.component';
     >
       <div
         class="heat-panel w-full max-w-md space-y-4 p-5 shadow-xl"
+        tabindex="-1"
+        appFocusTrap
         (click)="$event.stopPropagation()"
       >
         <div class="flex items-start justify-between gap-3">

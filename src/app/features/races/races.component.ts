@@ -10,6 +10,7 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 type RaceHistoryFilter =
   | { kind: 'all' }
@@ -29,6 +30,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
     LocalDatePipe,
     SearchableSelectComponent,
     EmptyStateComponent,
+    SkeletonComponent,
   ],
   templateUrl: './races.component.html',
 })

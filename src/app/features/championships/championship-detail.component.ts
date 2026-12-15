@@ -46,6 +46,8 @@ import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 import {
   GARAGE_SETS,
   GARAGE_TIERS,
@@ -54,6 +56,7 @@ import {
 type StandingsView = 'table' | 'chart';
 type StandingsTab = 'drivers' | 'constructors';
 type CalendarView = 'list' | 'table';
+type DetailTab = 'standings' | 'calendar' | 'paddock' | 'legacy';
 
 interface ChartPoint {
   x: number;
@@ -96,6 +99,7 @@ interface ChartLayout {
     SearchableSelectComponent,
     BadgeLeadersPanelComponent,
     DialogEscDirective,
+    SkeletonComponent,
   ],
   templateUrl: './championship-detail.component.html',
   styleUrl: './championship-detail.component.css',
@@ -137,6 +141,7 @@ export class ChampionshipDetailComponent implements OnInit {
   readonly loading = signal(true);
   readonly finalizing = signal(false);
 
+  readonly detailTab = signal<DetailTab>('standings');
   readonly standingsTab = signal<StandingsTab>('drivers');
   readonly standingsView = signal<StandingsView>('table');
   readonly calendarView = signal<CalendarView>('list');
@@ -161,6 +166,21 @@ export class ChampionshipDetailComponent implements OnInit {
   readonly canEditEntries = computed(() => {
     const c = this.championship();
     return !!c && this.session.isHost() && c.isActive && !c.finishedAt;
+  });
+
+  /** Finalize is enabled when every race is completed or cancelled. */
+  readonly finalizeReady = computed(() => {
+    const races = this.races();
+    if (!races.length) return false;
+    return races.every(
+      (r) => r.status === 'completed' || r.status === 'cancelled'
+    );
+  });
+
+  /** Previous editions in the series (excludes the current championship). */
+  readonly previousChampions = computed(() => {
+    const currentId = this.championship()?.id;
+    return this.hall().filter((row) => row.championshipId !== currentId);
   });
 
   readonly showGarageUpgrades = computed(
@@ -315,6 +335,10 @@ export class ChampionshipDetailComponent implements OnInit {
     return `−${leader - row.points}`;
   }
 
+  setDetailTab(tab: DetailTab): void {
+    this.detailTab.set(tab);
+  }
+
   setStandingsView(view: StandingsView): void {
     this.standingsView.set(view);
   }
@@ -332,9 +356,7 @@ export class ChampionshipDetailComponent implements OnInit {
     try {
       this.standings.set(await this.championshipsService.computeTitleFight(c.id));
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to compute title fight.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.actionFailed')));
     } finally {
       this.computingTitleFight.set(false);
     }
@@ -457,9 +479,7 @@ export class ChampionshipDetailComponent implements OnInit {
       this.resetEntryForm();
       await this.refreshEntries(c.id);
     } catch (err) {
-      this.entryError.set(
-        err instanceof Error ? err.message : 'Failed to save entry.'
-      );
+      this.entryError.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.savingEntry.set(false);
     }
@@ -483,9 +503,7 @@ export class ChampionshipDetailComponent implements OnInit {
       if (this.editingEntryId() === entry.id) this.resetEntryForm();
       await this.refreshEntries(c.id);
     } catch (err) {
-      this.entryError.set(
-        err instanceof Error ? err.message : 'Failed to remove entry.'
-      );
+      this.entryError.set(toUserMessage(err, this.i18n.t('common.deleteFailed')));
     }
   }
 
@@ -584,9 +602,7 @@ export class ChampionshipDetailComponent implements OnInit {
       this.resetGaragePickerState();
     } catch (err) {
       this.entryError.set(
-        err instanceof Error
-          ? err.message
-          : this.i18n.t('championships.entryGarageSaveFailed')
+        toUserMessage(err, this.i18n.t('championships.entryGarageSaveFailed'))
       );
     } finally {
       this.garagePickerSaving.set(false);
@@ -614,9 +630,7 @@ export class ChampionshipDetailComponent implements OnInit {
       );
     } catch (err) {
       this.entryError.set(
-        err instanceof Error
-          ? err.message
-          : this.i18n.t('championships.entryGarageSaveFailed')
+        toUserMessage(err, this.i18n.t('championships.entryGarageSaveFailed'))
       );
     }
   }
@@ -647,9 +661,7 @@ export class ChampionshipDetailComponent implements OnInit {
       ]);
       await this.load(c.id);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to add round.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.addingRound.set(false);
     }
@@ -681,9 +693,7 @@ export class ChampionshipDetailComponent implements OnInit {
       const id = this.championship()?.id;
       if (id) await this.load(id);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to update round.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.savingPlanned.set(false);
     }
@@ -796,9 +806,7 @@ export class ChampionshipDetailComponent implements OnInit {
       this.raceModal.set({ race, results, loading: false });
     } catch (err) {
       this.raceModal.set(null);
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load race results.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     }
   }
 
@@ -838,7 +846,7 @@ export class ChampionshipDetailComponent implements OnInit {
       const id = this.championship()?.id;
       if (id) await this.load(id);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Cancel failed.');
+      this.error.set(toUserMessage(err, this.i18n.t('common.actionFailed')));
     }
   }
 
@@ -859,7 +867,7 @@ export class ChampionshipDetailComponent implements OnInit {
       const id = this.championship()?.id;
       if (id) await this.load(id);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.deleteFailed'));
+      this.error.set(toUserMessage(err, this.i18n.t('common.deleteFailed')));
     }
   }
 
@@ -880,7 +888,7 @@ export class ChampionshipDetailComponent implements OnInit {
       await this.championshipsService.finalizeChampionship(c.id);
       await this.load(c.id);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Finalize failed.');
+      this.error.set(toUserMessage(err, this.i18n.t('common.actionFailed')));
     } finally {
       this.finalizing.set(false);
     }
@@ -906,7 +914,7 @@ export class ChampionshipDetailComponent implements OnInit {
         this.editTrackId.set(trackId);
       }
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Raffle save failed.');
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
       this.raffleRaceId = null;
     }
   }

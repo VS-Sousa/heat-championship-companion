@@ -10,6 +10,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { DATA_PROVIDER } from '../../../core/data/data-provider.token';
 import { setStorageModeOverride } from '../../../core/data/resolve-storage-mode';
+import { ConfirmDialogService } from '../confirm-dialog/confirm-dialog.service';
 import { NavIconComponent } from './nav-icon.component';
 
 type NavLink = {
@@ -48,6 +49,7 @@ export class ShellComponent {
   private readonly supabase = inject(SupabaseService);
   private readonly provider = inject(DATA_PROVIDER);
   private readonly router = inject(Router);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   menuOpen = false;
   accountOpen = false;
@@ -195,6 +197,15 @@ export class ShellComponent {
 
   async disconnect(): Promise<void> {
     this.accountOpen = false;
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.t('common.confirmDisconnectTitle'),
+      message: this.i18n.t('common.confirmDisconnectMessage'),
+      confirmLabel: this.i18n.t('common.disconnectConfirm'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      danger: true,
+    });
+    if (!confirmed) return;
+
     if (this.session.isPreview() || this.session.isLocal()) {
       setStorageModeOverride(null);
       this.session.clear();

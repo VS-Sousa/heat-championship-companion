@@ -16,7 +16,7 @@ import {
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
-import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-drivers',
@@ -28,7 +28,7 @@ import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive
     DriverKindFilterComponent,
     SearchableSelectComponent,
     EmptyStateComponent,
-    DialogEscDirective,
+    SkeletonComponent,
   ],
   templateUrl: './drivers.component.html',
   styleUrl: './drivers.component.css',
@@ -50,8 +50,6 @@ export class DriversComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
   readonly loading = signal(true);
-  readonly saving = signal(false);
-  readonly formOpen = signal(false);
   readonly listFilter = signal<DriverKindFilter>('human');
 
   readonly filteredDrivers = computed(() => {
@@ -74,19 +72,6 @@ export class DriversComponent implements OnInit {
       ...this.associations().map((a) => ({ value: a.id, label: a.name })),
     ];
   });
-
-  readonly carOptions = computed(() =>
-    this.cars().map((car) => ({ value: car.id, label: car.name }))
-  );
-
-  editingId: string | null = null;
-  name = '';
-  nickname = '';
-  isLegend = false;
-  fixedCarId = '';
-  favoriteCarId = '';
-  favoriteNumber: number | null = null;
-  favoriteAbbreviation = '';
 
   readonly formatDriverName = formatDriverName;
 
@@ -123,97 +108,6 @@ export class DriversComponent implements OnInit {
   carName(id?: string): string {
     if (!id) return '—';
     return this.cars().find((c) => c.id === id)?.name ?? 'Missing car';
-  }
-
-  carColor(id?: string): string {
-    if (!id) return 'transparent';
-    return this.cars().find((c) => c.id === id)?.colorHex ?? 'transparent';
-  }
-
-  resetForm(): void {
-    this.editingId = null;
-    this.name = '';
-    this.nickname = '';
-    this.isLegend = false;
-    this.fixedCarId = '';
-    this.favoriteCarId = '';
-    this.favoriteNumber = null;
-    this.favoriteAbbreviation = '';
-  }
-
-  startCreate(): void {
-    this.resetForm();
-    this.success.set(null);
-    this.formOpen.set(true);
-  }
-
-  startEdit(driver: Driver): void {
-    this.editingId = driver.id;
-    this.name = driver.name;
-    this.nickname = driver.nickname ?? '';
-    this.isLegend = driver.isLegend;
-    this.fixedCarId = driver.fixedCarId ?? '';
-    this.favoriteCarId = driver.favoriteCarId ?? '';
-    this.favoriteNumber = driver.favoriteNumber ?? null;
-    this.favoriteAbbreviation = driver.favoriteAbbreviation ?? '';
-    this.success.set(null);
-    this.formOpen.set(true);
-  }
-
-  closeForm(): void {
-    this.formOpen.set(false);
-    this.resetForm();
-  }
-
-  async save(): Promise<void> {
-    if (this.saving()) return;
-    this.error.set(null);
-    this.saving.set(true);
-    try {
-      if (!this.name.trim()) {
-        throw new Error(this.i18n.t('championships.errorNameRequired'));
-      }
-      if (this.isLegend && !this.fixedCarId) {
-        throw new Error(this.i18n.t('championships.errorLegendCar'));
-      }
-
-      const favoriteCarId =
-        this.isLegend && this.fixedCarId
-          ? this.fixedCarId
-          : this.favoriteCarId || undefined;
-
-      const favoriteNumber =
-        this.favoriteNumber !== null &&
-        Number.isInteger(this.favoriteNumber) &&
-        this.favoriteNumber >= 1
-          ? this.favoriteNumber
-          : undefined;
-      const favoriteAbbreviation =
-        this.favoriteAbbreviation.trim().toUpperCase() || undefined;
-
-      const payload = {
-        name: this.name.trim(),
-        nickname: this.nickname.trim() || undefined,
-        isLegend: this.isLegend,
-        fixedCarId: this.isLegend ? this.fixedCarId : undefined,
-        favoriteCarId,
-        favoriteNumber,
-        favoriteAbbreviation,
-      };
-
-      if (this.editingId) {
-        await this.driversService.update(this.editingId, payload);
-      } else {
-        await this.driversService.create(payload);
-      }
-      this.closeForm();
-      this.success.set(this.i18n.t('common.saved'));
-      await this.reload();
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
-    } finally {
-      this.saving.set(false);
-    }
   }
 
   async remove(driver: Driver): Promise<void> {

@@ -1,3 +1,45 @@
+.detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  border: 1px solid rgb(var(--heat-border) / var(--heat-border-a));
+  border-radius: 2px;
+  background: rgb(var(--heat-steel) / 0.55);
+}
+
+.detail-tabs__btn {
+  flex: 1 1 7.5rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: rgb(var(--heat-muted));
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.detail-tabs__btn--active {
+  background: rgb(var(--heat-yellow) / 0.15);
+  color: rgb(var(--heat-yellow));
+}
+
+.detail-tabs__btn:hover:not(.detail-tabs__btn--active) {
+  color: rgb(var(--heat-ink));
+  background: rgb(var(--heat-yellow) / 0.08);
+}
+
+.detail-section-block {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgb(var(--heat-border) / 0.2);
+}
+
 .view-toggle {
   display: inline-flex;
   width: 100%;

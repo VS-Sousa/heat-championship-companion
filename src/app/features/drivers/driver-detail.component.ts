@@ -17,6 +17,7 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 type AwardView = BadgeAward & { badgeName: string; badgeDescription: string };
 
@@ -31,7 +32,7 @@ export interface GroupedBadge {
 @Component({
   selector: 'app-driver-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LocalDatePipe, DialogEscDirective],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, DialogEscDirective, SkeletonComponent],
   templateUrl: './driver-detail.component.html',
 })
 export class DriverDetailComponent implements OnInit {

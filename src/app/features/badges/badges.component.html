@@ -26,7 +26,7 @@
 <app-badge-leaders-panel scope="global" />
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'badges.loading' | t }}</p>
+  <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
 } @else {
   <section class="heat-panel p-4 sm:p-5">
     <h2 class="mb-4 font-display text-2xl tracking-wider">{{ 'badges.awards' | t }}</h2>

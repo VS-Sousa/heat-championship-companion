@@ -1,9 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   GarageUpgrade,
-  GarageUpgradeModifier,
-  GarageUpgradeModifierTiming,
   GarageUpgradeSet,
   GarageUpgradeTier,
 } from '../../core/models/domain.models';
@@ -13,43 +12,20 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
-import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import {
+  GARAGE_SETS,
+  GARAGE_TIERS,
+  MODIFIER_TIMINGS,
+  MODIFIER_TYPES,
+} from './garage-upgrade.constants';
 
-export const GARAGE_SETS: GarageUpgradeSet[] = [
-  'basegame',
-  'heavy_rain',
-  'tunnel_vision',
-  'rocky_roads',
-  'homebrew',
-];
-
-export const GARAGE_TIERS: GarageUpgradeTier[] = ['regular', 'advanced'];
-
-export const MODIFIER_TYPES = [
-  'heat',
-  'scrap',
-  'speed_limit',
-  'cool_down',
-  'slipstream_boost',
-  'reduce_stress',
-  'renew',
-  'recover',
-  'direct_play',
-  'accelerate_plus',
-  'plus_resolve',
-] as const;
-
-export const MODIFIER_TIMINGS: GarageUpgradeModifierTiming[] = [
-  'reveal_and_move',
-  'reaction',
-  'discard_refill',
-  'passive',
-];
+export { GARAGE_SETS, GARAGE_TIERS, MODIFIER_TIMINGS, MODIFIER_TYPES };
 
 @Component({
   selector: 'app-garage-upgrades',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, EmptyStateComponent, DialogEscDirective],
+  imports: [FormsModule, RouterLink, TranslatePipe, EmptyStateComponent, SkeletonComponent],
   templateUrl: './garage-upgrades.component.html',
 })
 export class GarageUpgradesComponent implements OnInit {
@@ -60,32 +36,17 @@ export class GarageUpgradesComponent implements OnInit {
 
   readonly sets = GARAGE_SETS;
   readonly tiers = GARAGE_TIERS;
-  readonly modifierTypes = MODIFIER_TYPES;
-  readonly modifierTimings = MODIFIER_TIMINGS;
 
   readonly upgrades = signal<GarageUpgrade[]>([]);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
   readonly loading = signal(true);
-  readonly saving = signal(false);
-  readonly formOpen = signal(false);
   readonly expandedId = signal<string | null>(null);
 
   readonly search = signal('');
   readonly filterSet = signal<GarageUpgradeSet | ''>('');
   readonly filterTier = signal<GarageUpgradeTier | ''>('');
   readonly filterTag = signal('');
-
-  editingId: string | null = null;
-  name = '';
-  set: GarageUpgradeSet = 'basegame';
-  tier: GarageUpgradeTier = 'regular';
-  speedSummary = '';
-  speedOptionsText = '';
-  tagsText = '';
-  summary = '';
-  ruleText = '';
-  modifiers: GarageUpgradeModifier[] = [];
 
   readonly availableTags = computed(() => {
     const tags = new Set<string>();
@@ -153,124 +114,6 @@ export class GarageUpgradesComponent implements OnInit {
 
   toggleExpanded(id: string): void {
     this.expandedId.set(this.expandedId() === id ? null : id);
-  }
-
-  resetForm(): void {
-    this.editingId = null;
-    this.name = '';
-    this.set = 'basegame';
-    this.tier = 'regular';
-    this.speedSummary = '';
-    this.speedOptionsText = '';
-    this.tagsText = '';
-    this.summary = '';
-    this.ruleText = '';
-    this.modifiers = [];
-  }
-
-  startCreate(): void {
-    this.resetForm();
-    this.success.set(null);
-    this.formOpen.set(true);
-  }
-
-  startEdit(upgrade: GarageUpgrade): void {
-    this.editingId = upgrade.id;
-    this.name = upgrade.name;
-    this.set = upgrade.set;
-    this.tier = upgrade.tier;
-    this.speedSummary = upgrade.speedSummary ?? '';
-    this.speedOptionsText = upgrade.speedOptions.join(', ');
-    this.tagsText = upgrade.tags.join(', ');
-    this.summary = upgrade.summary;
-    this.ruleText = upgrade.ruleText;
-    this.modifiers = upgrade.modifiers.map((m) => ({ ...m }));
-    this.success.set(null);
-    this.formOpen.set(true);
-  }
-
-  closeForm(): void {
-    this.formOpen.set(false);
-    this.resetForm();
-  }
-
-  addModifier(): void {
-    this.modifiers = [
-      ...this.modifiers,
-      { type: 'cool_down', required: false, timing: 'reaction', value: 1 },
-    ];
-  }
-
-  removeModifier(index: number): void {
-    this.modifiers = this.modifiers.filter((_, i) => i !== index);
-  }
-
-  private parseSpeedOptions(text: string): number[] {
-    if (!text.trim()) return [];
-    return text
-      .split(/[,;\s]+/)
-      .map((p) => Number(p.trim()))
-      .filter((n) => Number.isFinite(n));
-  }
-
-  private parseTags(text: string): string[] {
-    if (!text.trim()) return [];
-    return [
-      ...new Set(
-        text
-          .split(/[,;]+/)
-          .map((t) => t.trim())
-          .filter(Boolean),
-      ),
-    ];
-  }
-
-  private buildPayload(): Omit<GarageUpgrade, 'id'> {
-    return {
-      name: this.name.trim(),
-      set: this.set,
-      tier: this.tier,
-      speedSummary: this.speedSummary.trim() || null,
-      speedOptions: this.parseSpeedOptions(this.speedOptionsText),
-      tags: this.parseTags(this.tagsText),
-      summary: this.summary.trim(),
-      ruleText: this.ruleText.trim(),
-      modifiers: this.modifiers.map((m) => ({
-        type: String(m.type).trim() || 'unknown',
-        required: Boolean(m.required),
-        timing: m.timing,
-        value:
-          m.value === null || m.value === undefined || (m.value as unknown) === ''
-            ? null
-            : Number(m.value),
-      })),
-    };
-  }
-
-  async save(): Promise<void> {
-    if (this.saving()) return;
-    this.error.set(null);
-    this.saving.set(true);
-    try {
-      const payload = this.buildPayload();
-      if (!payload.name) {
-        throw new Error(this.i18n.t('garage.errorRequired'));
-      }
-      if (this.editingId) {
-        await this.service.update(this.editingId, payload);
-      } else {
-        await this.service.create(payload);
-      }
-      this.closeForm();
-      this.success.set(this.i18n.t('common.saved'));
-      await this.reload();
-    } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : this.i18n.t('common.saveFailed'),
-      );
-    } finally {
-      this.saving.set(false);
-    }
   }
 
   async remove(upgrade: GarageUpgrade): Promise<void> {

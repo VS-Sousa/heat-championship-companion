@@ -19,11 +19,13 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 @Component({
   selector: 'app-race-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, LocalDatePipe],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, SkeletonComponent],
   templateUrl: './race-detail.component.html',
 })
 export class RaceDetailComponent implements OnInit {
@@ -162,7 +164,7 @@ export class RaceDetailComponent implements OnInit {
       await this.racesService.deleteRace(race.id);
       await this.router.navigate(['/races']);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.deleteFailed'));
+      this.error.set(toUserMessage(err, this.i18n.t('common.deleteFailed')));
     } finally {
       this.deleting.set(false);
     }

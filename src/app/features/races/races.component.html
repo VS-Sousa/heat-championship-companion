@@ -22,7 +22,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'races.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="mb-4 max-w-md">
       <label class="heat-label" for="race-filter">{{ 'races.filter' | t }}</label>

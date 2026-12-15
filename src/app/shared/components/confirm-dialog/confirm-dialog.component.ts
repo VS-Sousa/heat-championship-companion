@@ -1,11 +1,12 @@
-import { Component, ElementRef, HostListener, effect, inject, viewChild } from '@angular/core';
+import { Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { FocusTrapDirective } from '../../directives/focus-trap.directive';
 import { ConfirmDialogService } from './confirm-dialog.service';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, FocusTrapDirective],
   template: `
     @if (confirm.request(); as req) {
       <div
@@ -17,9 +18,9 @@ import { ConfirmDialogService } from './confirm-dialog.service';
         (click)="confirm.respond(false)"
       >
         <div
-          #panel
           class="heat-panel w-full max-w-md space-y-4 p-5 shadow-xl"
           tabindex="-1"
+          appFocusTrap
           (click)="$event.stopPropagation()"
         >
           <h2 [id]="titleId" class="font-display text-2xl tracking-wider text-heat-ink">
@@ -63,15 +64,6 @@ export class ConfirmDialogComponent {
   readonly titleId = 'heat-confirm-title';
   readonly messageId = 'heat-confirm-message';
   readonly reasonId = 'heat-confirm-reason';
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
-
-  constructor() {
-    effect(() => {
-      const req = this.confirm.request();
-      if (!req) return;
-      queueMicrotask(() => this.panel()?.nativeElement.focus());
-    });
-  }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {

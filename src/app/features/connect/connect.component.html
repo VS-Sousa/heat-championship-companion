@@ -65,7 +65,7 @@
         "
         [style.border-color]="mode === 'guest' ? undefined : 'var(--heat-border)'"
         [disabled]="loading()"
-        (click)="mode = 'guest'"
+        (click)="selectMode('guest')"
       >
         {{ 'connect.guest' | t }}
       </button>
@@ -79,7 +79,7 @@
         "
         [style.border-color]="mode === 'host' ? undefined : 'var(--heat-border)'"
         [disabled]="loading()"
-        (click)="mode = 'host'"
+        (click)="selectMode('host')"
       >
         {{ 'connect.host' | t }}
       </button>
@@ -92,11 +92,19 @@
           <input
             id="url"
             class="heat-input font-mono text-sm"
+            [class.heat-input--error]="!!fieldError('url')"
             name="url"
             [(ngModel)]="url"
+            (ngModelChange)="fieldError('url') && validateField('url')"
+            (blur)="validateField('url')"
             placeholder="https://xxxx.supabase.co"
             autocomplete="off"
+            [attr.aria-invalid]="!!fieldError('url')"
+            [attr.aria-describedby]="fieldError('url') ? 'url-error' : null"
           />
+          @if (fieldError('url'); as msg) {
+            <p id="url-error" class="heat-field-error" role="alert">{{ msg }}</p>
+          }
         </div>
 
         <div>
@@ -106,11 +114,19 @@
           <input
             id="publishableKey"
             class="heat-input font-mono text-sm"
+            [class.heat-input--error]="!!fieldError('publishableKey')"
             name="publishableKey"
             [(ngModel)]="publishableKey"
+            (ngModelChange)="fieldError('publishableKey') && validateField('publishableKey')"
+            (blur)="validateField('publishableKey')"
             placeholder="sb_publishable_..."
             autocomplete="off"
+            [attr.aria-invalid]="!!fieldError('publishableKey')"
+            [attr.aria-describedby]="fieldError('publishableKey') ? 'publishableKey-error' : null"
           />
+          @if (fieldError('publishableKey'); as msg) {
+            <p id="publishableKey-error" class="heat-field-error" role="alert">{{ msg }}</p>
+          }
           <p class="mt-1 text-xs leading-snug text-heat-muted">
             {{ 'connect.publishableHint' | t }}
           </p>
@@ -122,22 +138,38 @@
             <input
               id="email"
               class="heat-input"
+              [class.heat-input--error]="!!fieldError('email')"
               name="email"
               type="email"
               [(ngModel)]="email"
+              (ngModelChange)="fieldError('email') && validateField('email')"
+              (blur)="validateField('email')"
               autocomplete="username"
+              [attr.aria-invalid]="!!fieldError('email')"
+              [attr.aria-describedby]="fieldError('email') ? 'email-error' : null"
             />
+            @if (fieldError('email'); as msg) {
+              <p id="email-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div>
             <label class="heat-label" for="password">{{ 'connect.password' | t }}</label>
             <input
               id="password"
               class="heat-input"
+              [class.heat-input--error]="!!fieldError('password')"
               name="password"
               type="password"
               [(ngModel)]="password"
+              (ngModelChange)="fieldError('password') && validateField('password')"
+              (blur)="validateField('password')"
               autocomplete="current-password"
+              [attr.aria-invalid]="!!fieldError('password')"
+              [attr.aria-describedby]="fieldError('password') ? 'password-error' : null"
             />
+            @if (fieldError('password'); as msg) {
+              <p id="password-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
         }
       } @else {
@@ -146,11 +178,19 @@
           <input
             id="apiBaseUrl"
             class="heat-input font-mono text-sm"
+            [class.heat-input--error]="!!fieldError('apiBaseUrl')"
             name="apiBaseUrl"
             [(ngModel)]="apiBaseUrl"
+            (ngModelChange)="fieldError('apiBaseUrl') && validateField('apiBaseUrl')"
+            (blur)="validateField('apiBaseUrl')"
             placeholder="http://localhost:3000"
             autocomplete="off"
+            [attr.aria-invalid]="!!fieldError('apiBaseUrl')"
+            [attr.aria-describedby]="fieldError('apiBaseUrl') ? 'apiBaseUrl-error' : null"
           />
+          @if (fieldError('apiBaseUrl'); as msg) {
+            <p id="apiBaseUrl-error" class="heat-field-error" role="alert">{{ msg }}</p>
+          }
           <p class="mt-1 text-xs leading-snug text-heat-muted">
             {{ 'connect.localHint' | t }}
           </p>
@@ -162,21 +202,37 @@
             <input
               id="username"
               class="heat-input"
+              [class.heat-input--error]="!!fieldError('username')"
               name="username"
               [(ngModel)]="username"
+              (ngModelChange)="fieldError('username') && validateField('username')"
+              (blur)="validateField('username')"
               autocomplete="username"
+              [attr.aria-invalid]="!!fieldError('username')"
+              [attr.aria-describedby]="fieldError('username') ? 'username-error' : null"
             />
+            @if (fieldError('username'); as msg) {
+              <p id="username-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
           <div>
             <label class="heat-label" for="localPassword">{{ 'connect.password' | t }}</label>
             <input
               id="localPassword"
               class="heat-input"
+              [class.heat-input--error]="!!fieldError('password')"
               name="password"
               type="password"
               [(ngModel)]="password"
+              (ngModelChange)="fieldError('password') && validateField('password')"
+              (blur)="validateField('password')"
               autocomplete="current-password"
+              [attr.aria-invalid]="!!fieldError('password')"
+              [attr.aria-describedby]="fieldError('password') ? 'localPassword-error' : null"
             />
+            @if (fieldError('password'); as msg) {
+              <p id="localPassword-error" class="heat-field-error" role="alert">{{ msg }}</p>
+            }
           </div>
         }
       }

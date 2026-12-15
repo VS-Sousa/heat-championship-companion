@@ -8,11 +8,21 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { FocusTrapDirective } from '../../shared/directives/focus-trap.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 @Component({
   selector: 'app-scoring-systems',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, EmptyStateComponent, DialogEscDirective],
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    EmptyStateComponent,
+    DialogEscDirective,
+    FocusTrapDirective,
+    SkeletonComponent,
+  ],
   templateUrl: './scoring-systems.component.html',
 })
 export class ScoringSystemsComponent implements OnInit {
@@ -114,7 +124,7 @@ export class ScoringSystemsComponent implements OnInit {
       this.success.set(this.i18n.t('common.saved'));
       await this.reload();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : this.i18n.t('common.saveFailed'));
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.saving.set(false);
     }

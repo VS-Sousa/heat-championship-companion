@@ -43,7 +43,7 @@
 }
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'logRace.loading' | t }}</p>
+  <app-skeleton variant="form" [lines]="8" [label]="'common.loadingLabel' | t" />
 } @else {
   <!-- ======================= STEP 1: PRE_RACE ======================= -->
   @if (step() === 1) {

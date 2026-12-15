@@ -22,7 +22,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'championships.loading' | t }}</p>
+    <app-skeleton variant="form" [lines]="6" [label]="'common.loadingLabel' | t" />
   } @else if (!notFound()) {
     <form class="space-y-4" (ngSubmit)="save()">
       <div>

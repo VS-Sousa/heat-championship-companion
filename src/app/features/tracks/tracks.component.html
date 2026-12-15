@@ -4,9 +4,9 @@
     <h1 class="heat-title">{{ 'tracks.title' | t }}</h1>
   </div>
   @if (session.isHost()) {
-    <button type="button" class="heat-btn-primary w-full sm:w-auto" (click)="startCreate()">
+    <a routerLink="/tracks/new" class="heat-btn-primary w-full text-center sm:w-auto">
       {{ 'tracks.add' | t }}
-    </button>
+    </a>
   }
 </div>
 
@@ -37,7 +37,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'tracks.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="space-y-3">
       @for (track of tracks(); track track.id) {
@@ -55,9 +55,12 @@
           </div>
           @if (session.isHost()) {
             <div class="flex shrink-0 gap-2">
-              <button type="button" class="heat-btn-ghost text-sm" (click)="startEdit(track)">
+              <a
+                [routerLink]="['/tracks', track.id, 'edit']"
+                class="heat-btn-ghost text-sm"
+              >
                 {{ 'tracks.editBtn' | t }}
-              </button>
+              </a>
               <button
                 type="button"
                 class="heat-btn-danger text-sm"
@@ -72,129 +75,10 @@
         <app-empty-state
           messageKey="tracks.empty"
           actionKey="tracks.add"
+          actionLink="/tracks/new"
           [showAction]="session.isHost()"
-          (action)="startCreate()"
         />
       }
     </div>
   }
 </section>
-
-@if (formOpen()) {
-  <div
-    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 p-4"
-    role="dialog"
-    aria-modal="true"
-    appDialogEsc
-    (appDialogEsc)="closeForm()"
-    (click)="closeForm()"
-  >
-    <div
-      class="heat-panel my-8 w-full max-w-lg space-y-4 p-5 shadow-xl"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="flex items-start justify-between gap-3">
-        <h2 class="font-display text-2xl tracking-wider">
-          {{ (editingId ? 'tracks.edit' : 'tracks.add') | t }}
-        </h2>
-        <button type="button" class="heat-btn-ghost text-sm" (click)="closeForm()">
-          {{ 'common.close' | t }}
-        </button>
-      </div>
-
-      <form class="space-y-4" (ngSubmit)="save()">
-        <div>
-          <label class="heat-label" for="trackName">{{ 'tracks.name' | t }}</label>
-          <input id="trackName" class="heat-input" name="name" [(ngModel)]="name" />
-        </div>
-        <div>
-          <label class="heat-label" for="country">{{ 'tracks.country' | t }}</label>
-          <app-searchable-select
-            inputId="country"
-            name="country"
-            [(ngModel)]="country"
-            [options]="countryOptions()"
-          />
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label class="heat-label" for="lengthSpaces">{{ 'tracks.lengthSpaces' | t }}</label>
-            <input
-              id="lengthSpaces"
-              class="heat-input"
-              type="number"
-              min="0"
-              name="lengthSpaces"
-              [(ngModel)]="lengthSpaces"
-            />
-          </div>
-          <div>
-            <label class="heat-label" for="laps">{{ 'tracks.laps' | t }}</label>
-            <input
-              id="laps"
-              class="heat-input"
-              type="number"
-              min="0"
-              name="laps"
-              [(ngModel)]="laps"
-            />
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <p class="heat-label mb-0">{{ 'tracks.corners' | t }}</p>
-            <button type="button" class="heat-btn-ghost text-sm" (click)="addCorner()">
-              {{ 'tracks.addCorner' | t }}
-            </button>
-          </div>
-          @for (corner of corners; track $index; let i = $index) {
-            <div class="grid grid-cols-6 gap-2 rounded-sm border border-heat-border p-2">
-              <div class="col-span-2 sm:col-span-1">
-                <label class="heat-label">{{ 'tracks.cornerOrder' | t }}</label>
-                <input
-                  class="heat-input"
-                  type="number"
-                  min="1"
-                  [name]="'cOrder-' + i"
-                  [(ngModel)]="corner.order"
-                />
-              </div>
-              <div class="col-span-4 sm:col-span-3">
-                <label class="heat-label">{{ 'tracks.cornerName' | t }}</label>
-                <input class="heat-input" [name]="'cName-' + i" [(ngModel)]="corner.name" />
-              </div>
-              <div class="col-span-3 sm:col-span-1">
-                <label class="heat-label">{{ 'tracks.cornerMaxSpeed' | t }}</label>
-                <input
-                  class="heat-input"
-                  type="number"
-                  min="0"
-                  [name]="'cSpeed-' + i"
-                  [(ngModel)]="corner.maxSpeed"
-                />
-              </div>
-              <div class="col-span-3 flex items-end sm:col-span-1">
-                <button
-                  type="button"
-                  class="heat-btn-danger w-full text-sm"
-                  (click)="removeCorner(i)"
-                >
-                  {{ 'common.remove' | t }}
-                </button>
-              </div>
-            </div>
-          }
-        </div>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" class="heat-btn-secondary" (click)="closeForm()">
-            {{ 'common.cancel' | t }}
-          </button>
-          <button type="submit" class="heat-btn-primary" [disabled]="saving()">
-            {{ saving() ? ('common.saving' | t) : ('tracks.save' | t) }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-}

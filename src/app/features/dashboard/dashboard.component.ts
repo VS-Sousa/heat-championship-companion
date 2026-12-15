@@ -22,6 +22,8 @@ import {
   DriverKindFilterComponent,
 } from '../../shared/components/driver-kind-filter/driver-kind-filter.component';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 @Component({
   selector: 'app-dashboard',
@@ -33,6 +35,7 @@ import { SearchableSelectComponent } from '../../shared/components/searchable-se
     DriverKindFilterComponent,
     SearchableSelectComponent,
     EmptyStateComponent,
+    SkeletonComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
@@ -123,9 +126,7 @@ export class DashboardComponent implements OnInit {
     try {
       this.standings.set(await this.championshipsService.getStandings(id));
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load standings.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     }
   }
 

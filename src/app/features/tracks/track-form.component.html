@@ -1,0 +1,138 @@
+<div class="heat-page-header">
+  <div class="min-w-0">
+    <p class="heat-subtitle">{{ 'tracks.eyebrow' | t }}</p>
+    <h1 class="heat-title">
+      {{ (isEdit ? 'tracks.edit' : 'tracks.add') | t }}
+    </h1>
+  </div>
+  <a routerLink="/tracks" class="heat-btn-secondary w-full text-center sm:w-auto">
+    {{ 'tracks.back' | t }}
+  </a>
+</div>
+
+@if (error()) {
+  <div
+    class="mb-4 rounded-sm border border-heat-red/40 bg-heat-red/10 px-4 py-3"
+    role="alert"
+    aria-live="assertive"
+  >
+    {{ error() }}
+  </div>
+}
+
+<section class="heat-panel p-4 sm:p-5">
+  @if (loading()) {
+    <app-skeleton variant="form" [lines]="6" [label]="'common.loadingLabel' | t" />
+  } @else if (!notFound()) {
+    <form class="space-y-4" (ngSubmit)="save()">
+      <div>
+        <label class="heat-label" for="trackName">{{ 'tracks.name' | t }}</label>
+        <input
+          id="trackName"
+          class="heat-input"
+          [class.heat-input--error]="!!fieldError('name')"
+          name="name"
+          [(ngModel)]="name"
+          (ngModelChange)="fieldError('name') && validateField('name')"
+          (blur)="validateField('name')"
+          [attr.aria-invalid]="!!fieldError('name')"
+          [attr.aria-describedby]="fieldError('name') ? 'trackName-error' : null"
+        />
+        @if (fieldError('name'); as msg) {
+          <p id="trackName-error" class="heat-field-error" role="alert">{{ msg }}</p>
+        }
+      </div>
+      <div (focusout)="onCountryFocusOut($event)">
+        <label class="heat-label" for="country">{{ 'tracks.country' | t }}</label>
+        <app-searchable-select
+          inputId="country"
+          name="country"
+          [(ngModel)]="country"
+          [options]="countryOptions()"
+          (ngModelChange)="fieldError('country') && validateField('country')"
+        />
+        @if (fieldError('country'); as msg) {
+          <p id="country-error" class="heat-field-error" role="alert">{{ msg }}</p>
+        }
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="heat-label" for="lengthSpaces">{{ 'tracks.lengthSpaces' | t }}</label>
+          <input
+            id="lengthSpaces"
+            class="heat-input"
+            type="number"
+            min="0"
+            name="lengthSpaces"
+            [(ngModel)]="lengthSpaces"
+          />
+        </div>
+        <div>
+          <label class="heat-label" for="laps">{{ 'tracks.laps' | t }}</label>
+          <input
+            id="laps"
+            class="heat-input"
+            type="number"
+            min="0"
+            name="laps"
+            [(ngModel)]="laps"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <p class="heat-label mb-0">{{ 'tracks.corners' | t }}</p>
+          <button type="button" class="heat-btn-ghost text-sm" (click)="addCorner()">
+            {{ 'tracks.addCorner' | t }}
+          </button>
+        </div>
+        @for (corner of corners; track $index; let i = $index) {
+          <div class="grid grid-cols-6 gap-2 rounded-sm border border-heat-border p-2">
+            <div class="col-span-2 sm:col-span-1">
+              <label class="heat-label">{{ 'tracks.cornerOrder' | t }}</label>
+              <input
+                class="heat-input"
+                type="number"
+                min="1"
+                [name]="'cOrder-' + i"
+                [(ngModel)]="corner.order"
+              />
+            </div>
+            <div class="col-span-4 sm:col-span-3">
+              <label class="heat-label">{{ 'tracks.cornerName' | t }}</label>
+              <input class="heat-input" [name]="'cName-' + i" [(ngModel)]="corner.name" />
+            </div>
+            <div class="col-span-3 sm:col-span-1">
+              <label class="heat-label">{{ 'tracks.cornerMaxSpeed' | t }}</label>
+              <input
+                class="heat-input"
+                type="number"
+                min="0"
+                [name]="'cSpeed-' + i"
+                [(ngModel)]="corner.maxSpeed"
+              />
+            </div>
+            <div class="col-span-3 flex items-end sm:col-span-1">
+              <button
+                type="button"
+                class="heat-btn-danger w-full text-sm"
+                (click)="removeCorner(i)"
+              >
+                {{ 'common.remove' | t }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <a routerLink="/tracks" class="heat-btn-secondary text-center">
+          {{ 'common.cancel' | t }}
+        </a>
+        <button type="submit" class="heat-btn-primary" [disabled]="saving()">
+          {{ saving() ? ('common.saving' | t) : ('tracks.save' | t) }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

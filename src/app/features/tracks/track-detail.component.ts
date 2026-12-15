@@ -12,11 +12,12 @@ import { RacesService } from '../../core/services/races.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { countryLabel } from '../../core/data/countries';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-track-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, DecimalPipe],
+  imports: [RouterLink, TranslatePipe, DecimalPipe, SkeletonComponent],
   templateUrl: './track-detail.component.html',
 })
 export class TrackDetailComponent implements OnInit {

@@ -39,6 +39,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { countryLabel } from '../../core/data/countries';
 import { resolveCornerOrder } from '../../core/data/shared/badge-evaluator';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 export type WizardStep = 1 | 2 | 3;
 
@@ -85,6 +87,7 @@ interface DisplayCorner {
     TrackRaffleModalComponent,
     GridDrawComponent,
     SearchableSelectComponent,
+    SkeletonComponent,
   ],
   templateUrl: './log-race.component.html',
   styleUrl: './log-race.component.css',
@@ -349,9 +352,7 @@ export class LogRaceComponent implements OnInit {
         this.resetStandaloneEntries();
       }
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load race form data.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
     }
@@ -454,9 +455,7 @@ export class LogRaceComponent implements OnInit {
         this.resetStandaloneEntries();
       }
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load entries.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     }
   }
 
@@ -472,9 +471,7 @@ export class LogRaceComponent implements OnInit {
       await this.loadPlanned(id);
       await this.loadChampionshipEntries(id);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load championship.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     }
   }
 
@@ -1111,9 +1108,7 @@ export class LogRaceComponent implements OnInit {
       this.liveCornerOrder.set(null);
       this.step.set(2);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to save pre-race.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.saving.set(false);
     }
@@ -1248,9 +1243,7 @@ export class LogRaceComponent implements OnInit {
         telemetry: this.telemetry(),
       });
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to save telemetry.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     }
   }
 
@@ -1277,9 +1270,7 @@ export class LogRaceComponent implements OnInit {
       }
       this.step.set(3);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to open podium.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.actionFailed')));
     } finally {
       this.saving.set(false);
     }
@@ -1382,7 +1373,7 @@ export class LogRaceComponent implements OnInit {
         : '/dashboard';
       setTimeout(() => this.router.navigateByUrl(target), 800);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Failed to log race.');
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.saving.set(false);
     }

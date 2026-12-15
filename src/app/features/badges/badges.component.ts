@@ -21,6 +21,7 @@ import {
   SearchableSelectOption,
 } from '../../shared/components/searchable-select/searchable-select.component';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
@@ -34,6 +35,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
     BadgeLeadersPanelComponent,
     SearchableSelectComponent,
     DialogEscDirective,
+    SkeletonComponent,
   ],
   templateUrl: './badges.component.html',
 })

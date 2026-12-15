@@ -1,6 +1,23 @@
-<section class="heat-panel mb-6 p-4 sm:p-5">
+<section
+  [class.heat-panel]="!embedded"
+  [class.mb-6]="!embedded"
+  [class.p-4]="!embedded"
+  [class.sm:p-5]="!embedded"
+>
   <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <h2 class="font-display text-2xl tracking-wider">{{ titleKey | t }}</h2>
+    <div class="min-w-0">
+      <h2
+        class="font-display tracking-wider"
+        [class.text-2xl]="!embedded"
+        [class.text-xl]="embedded"
+        [class.sm:text-2xl]="embedded"
+      >
+        {{ titleKey | t }}
+      </h2>
+      @if (leadKey) {
+        <p class="mt-1 text-sm text-heat-muted">{{ leadKey | t }}</p>
+      }
+    </div>
     @if (showScopeSwitcher) {
       <div class="w-full sm:max-w-xs">
         <label class="heat-label" for="badge-leaders-scope">{{ 'badges.scope' | t }}</label>

@@ -37,6 +37,10 @@ export class BadgeLeadersPanelComponent implements OnChanges {
   @Input() topN = 3;
   /** Championship detail: switch between edition and series leaders. */
   @Input() showScopeSwitcher = false;
+  /** Render without the outer heat-panel chrome (for nested sections). */
+  @Input() embedded = false;
+  /** Optional lead under the title (e.g. scope hint). */
+  @Input() leadKey: string | null = null;
 
   readonly activeScope = signal<BadgeLeadersScope>('championship');
   readonly loading = signal(true);

@@ -17,7 +17,7 @@
 }
 
 @if (loading()) {
-  <p class="text-heat-muted">{{ 'races.loading' | t }}</p>
+  <app-skeleton variant="detail" [lines]="6" [label]="'common.loadingLabel' | t" />
 } @else if (race()) {
   <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>

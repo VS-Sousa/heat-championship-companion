@@ -138,8 +138,32 @@ app-root {
     outline: none;
   }
 
+  .heat-input--error {
+    @apply border-heat-red focus:border-heat-red focus:ring-heat-red/40;
+  }
+
+  .heat-field-error {
+    @apply mt-1 flex items-start gap-1.5 text-sm text-heat-red;
+  }
+
+  .heat-field-error::before {
+    content: '!';
+    @apply mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-heat-red/15 font-mono text-[0.65rem] font-bold leading-none;
+  }
+
   .heat-label {
     @apply mb-1 block text-xs uppercase tracking-[0.18em] text-heat-muted;
+  }
+
+  .heat-skeleton-bar {
+    @apply animate-pulse rounded-sm bg-heat-border/70;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heat-skeleton-bar {
+      animation: none;
+      opacity: 0.7;
+    }
   }
 
   .heat-btn {

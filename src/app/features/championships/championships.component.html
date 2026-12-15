@@ -37,7 +37,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'championships.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="space-y-4">
       @for (c of sortedChampionships(); track c.id) {

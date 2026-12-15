@@ -8,11 +8,12 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-championships',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, EmptyStateComponent],
+  imports: [RouterLink, TranslatePipe, EmptyStateComponent, SkeletonComponent],
   templateUrl: './championships.component.html',
   styleUrl: './championships.component.css',
 })

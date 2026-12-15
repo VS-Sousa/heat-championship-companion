@@ -16,6 +16,8 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { TrackRaffleModalComponent } from '../../shared/components/track-raffle/track-raffle-modal.component';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SkeletonComponent } from '../../shared/components/skeleton/skeleton.component';
+import { toUserMessage } from '../../core/utils/user-facing-error';
 
 interface CalendarDraft {
   roundNumber: number;
@@ -31,6 +33,7 @@ interface CalendarDraft {
     TranslatePipe,
     TrackRaffleModalComponent,
     SearchableSelectComponent,
+    SkeletonComponent,
   ],
   templateUrl: './championship-form.component.html',
   styleUrl: './championships.component.css',
@@ -139,9 +142,7 @@ export class ChampionshipFormComponent implements OnInit {
         this.scoringSystemId.set(scoringSystems[0].id);
       }
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : 'Failed to load championship form.'
-      );
+      this.error.set(toUserMessage(err, this.i18n.t('common.loadFailed')));
     } finally {
       this.loading.set(false);
     }
@@ -252,7 +253,7 @@ export class ChampionshipFormComponent implements OnInit {
       }
       await this.router.navigate(['/championships']);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Save failed.');
+      this.error.set(toUserMessage(err, this.i18n.t('common.saveFailed')));
     } finally {
       this.saving.set(false);
     }

@@ -26,9 +26,18 @@
 }
 
 @if (loading()) {
-  <p class="font-mono uppercase tracking-widest text-heat-muted">
-    {{ 'dashboard.loading' | t }}
-  </p>
+  <div class="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-5">
+    <app-skeleton
+      class="lg:col-span-3"
+      variant="panel"
+      [lines]="6"
+      [label]="'common.loadingLabel' | t"
+    />
+    <div class="grid gap-4 sm:gap-6 lg:col-span-2">
+      <app-skeleton variant="panel" [lines]="4" [label]="'common.loadingLabel' | t" />
+      <app-skeleton variant="panel" [lines]="4" [label]="'common.loadingLabel' | t" />
+    </div>
+  </div>
 } @else {
   <div class="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-5">
     <section class="heat-panel p-4 sm:p-5 lg:col-span-3">

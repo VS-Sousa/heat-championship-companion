@@ -4,9 +4,9 @@
     <h1 class="heat-title">{{ 'associations.title' | t }}</h1>
   </div>
   @if (session.isHost()) {
-    <button type="button" class="heat-btn-primary w-full sm:w-auto" (click)="startCreate()">
+    <a routerLink="/associations/new" class="heat-btn-primary w-full text-center sm:w-auto">
       {{ 'associations.add' | t }}
-    </button>
+    </a>
   }
 </div>
 
@@ -37,7 +37,7 @@
 
 <section class="heat-panel p-4 sm:p-5">
   @if (loading()) {
-    <p class="text-heat-muted">{{ 'associations.loading' | t }}</p>
+    <app-skeleton variant="list" [lines]="5" [label]="'common.loadingLabel' | t" />
   } @else {
     <div class="space-y-3">
       @for (association of associations(); track association.id) {
@@ -63,9 +63,12 @@
               {{ 'common.details' | t }}
             </a>
             @if (session.isHost()) {
-              <button type="button" class="heat-btn-ghost text-sm" (click)="startEdit(association)">
+              <a
+                [routerLink]="['/associations', association.id, 'edit']"
+                class="heat-btn-ghost text-sm"
+              >
                 {{ 'associations.editBtn' | t }}
-              </button>
+              </a>
               <button
                 type="button"
                 class="heat-btn-danger text-sm"
@@ -80,73 +83,10 @@
         <app-empty-state
           messageKey="associations.empty"
           actionKey="associations.add"
+          actionLink="/associations/new"
           [showAction]="session.isHost()"
-          (action)="startCreate()"
         />
       }
     </div>
   }
 </section>
-
-@if (formOpen()) {
-  <div
-    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/55 p-4"
-    role="dialog"
-    aria-modal="true"
-    appDialogEsc
-    (appDialogEsc)="closeForm()"
-    (click)="closeForm()"
-  >
-    <div
-      class="heat-panel my-8 w-full max-w-lg space-y-4 p-5 shadow-xl"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="flex items-start justify-between gap-3">
-        <h2 class="font-display text-2xl tracking-wider">
-          {{ (editingId ? 'associations.edit' : 'associations.add') | t }}
-        </h2>
-        <button type="button" class="heat-btn-ghost text-sm" (click)="closeForm()">
-          {{ 'common.close' | t }}
-        </button>
-      </div>
-
-      <form class="space-y-4" (ngSubmit)="save()">
-        <div>
-          <label class="heat-label" for="assocName">{{ 'associations.name' | t }}</label>
-          <input id="assocName" class="heat-input" name="name" [(ngModel)]="name" />
-        </div>
-        <div>
-          <p class="heat-label">
-            {{ 'associations.members' | t }} ({{ selectedMemberIds().length }})
-          </p>
-          <div
-            class="max-h-60 space-y-1 overflow-y-auto rounded-sm border border-heat-border bg-heat-steel/40 p-2"
-          >
-            @for (driver of humanDrivers(); track driver.id) {
-              <label class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm">
-                <input
-                  type="checkbox"
-                  [name]="'member-' + driver.id"
-                  [ngModel]="isMember(driver.id)"
-                  (ngModelChange)="toggleMember(driver.id, $event)"
-                />
-                {{ formatDriverName(driver) }}
-              </label>
-            } @empty {
-              <p class="text-sm text-heat-muted">{{ 'associations.noDrivers' | t }}</p>
-            }
-          </div>
-        </div>
-
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" class="heat-btn-secondary" (click)="closeForm()">
-            {{ 'common.cancel' | t }}
-          </button>
-          <button type="submit" class="heat-btn-primary" [disabled]="saving()">
-            {{ saving() ? ('common.saving' | t) : ('associations.save' | t) }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-}
