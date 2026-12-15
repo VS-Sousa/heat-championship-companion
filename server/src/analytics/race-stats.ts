@@ -49,6 +49,10 @@ export async function trackDrivers(id:string){const rows=await history({trackId:
   for(const r of rows){const v=groups.get(r.driverId)??{driverId:r.driverId,driverName:r.driverName,races:0,wins:0,podiums:0,avgFinish:null,bestFinish:null,sum:0,count:0};
     v.races++;v.sum+=r.position;v.count++;v.bestFinish=v.bestFinish===null?r.position:Math.min(v.bestFinish,r.position);if(r.position===1)v.wins++;if(r.position<=3)v.podiums++;groups.set(r.driverId,v);}
   return [...groups.values()].map(({sum,count,...v})=>({...v,avgFinish:count?sum/count:null})).sort((a,b)=>b.wins-a.wins||b.races-a.races);}
+export async function trackCars(id:string){const rows=await history({trackId:id}),groups=new Map<string,any>();
+  for(const r of rows){const v=groups.get(r.carId)??{carId:r.carId,carName:r.carName,colorHex:r.carColorHex,races:0,wins:0,podiums:0,avgFinish:null,bestFinish:null,sum:0,count:0};
+    v.races++;v.sum+=r.position;v.count++;v.bestFinish=v.bestFinish===null?r.position:Math.min(v.bestFinish,r.position);if(r.position===1)v.wins++;if(r.position<=3)v.podiums++;groups.set(r.carId,v);}
+  return [...groups.values()].map(({sum,count,...v})=>({...v,avgFinish:count?sum/count:null})).sort((a,b)=>b.wins-a.wins||b.races-a.races);}
 
 export async function trackCornerSpins(trackId: string) {
   const rows = (

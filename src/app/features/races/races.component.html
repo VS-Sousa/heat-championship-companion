@@ -55,7 +55,7 @@
                 <p class="mt-2 text-sm text-heat-muted">
                   {{ trackName(race.trackId) }}
                   @if (race.racedAt) {
-                    · {{ race.racedAt }}
+                    · {{ race.racedAt | localDate }}
                   }
                 </p>
               </div>

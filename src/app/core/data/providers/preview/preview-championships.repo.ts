@@ -483,6 +483,8 @@ export class PreviewChampionshipsRepo implements ChampionshipsRepository {
             carName: car?.name ?? bestCar?.carName,
             carColorHex: car?.colorHex,
             points: champion.points,
+            wins: champion.wins,
+            podiums: champion.podiums,
           });
           continue;
         }
@@ -548,8 +550,8 @@ export class PreviewChampionshipsRepo implements ChampionshipsRepository {
     );
     const wins: TitleWin[] = [];
     for (const championship of championships) {
-      if ((await this.getStandings(championship.id))[0]?.driverId !== driverId)
-        continue;
+      const champion = (await this.getStandings(championship.id))[0];
+      if (champion?.driverId !== driverId) continue;
       const car = await this.bestCarForDriverInChampionship(
         championship.id,
         driverId
@@ -562,6 +564,9 @@ export class PreviewChampionshipsRepo implements ChampionshipsRepository {
         carId: car?.carId,
         carName: car?.carName,
         driverId,
+        points: champion.points,
+        wins: champion.wins,
+        podiums: champion.podiums,
       });
     }
     return wins.sort((a, b) => b.editionNumber - a.editionNumber);
@@ -591,6 +596,9 @@ export class PreviewChampionshipsRepo implements ChampionshipsRepository {
         carName: car.carName,
         driverId: champion.driverId,
         driverName: driver ? formatDriverName(driver) : champion.driverName,
+        points: champion.points,
+        wins: champion.wins,
+        podiums: champion.podiums,
       });
     }
     return wins.sort((a, b) => b.editionNumber - a.editionNumber);

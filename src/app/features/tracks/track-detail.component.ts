@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Track,
   TrackCorner,
+  TrackCarHistoryRow,
   TrackDriverHistoryRow,
 } from '../../core/models/domain.models';
 import { TracksService } from '../../core/services/tracks.service';
@@ -26,6 +27,7 @@ export class TrackDetailComponent implements OnInit {
 
   readonly track = signal<Track | null>(null);
   readonly drivers = signal<TrackDriverHistoryRow[]>([]);
+  readonly cars = signal<TrackCarHistoryRow[]>([]);
   readonly spinsByOrder = signal<Record<number, number>>({});
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
@@ -56,14 +58,16 @@ export class TrackDetailComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [track, drivers, cornerSpins] = await Promise.all([
+      const [track, drivers, cars, cornerSpins] = await Promise.all([
         this.tracksService.getById(this.trackId),
         this.racesService.getTrackDriverHistory(this.trackId),
+        this.racesService.getTrackCarHistory(this.trackId),
         this.racesService.getTrackCornerSpins(this.trackId),
       ]);
       if (!track) throw new Error('Track not found.');
       this.track.set(track);
       this.drivers.set(drivers);
+      this.cars.set(cars);
       this.spinsByOrder.set(
         Object.fromEntries(cornerSpins.map((row) => [row.order, row.spins]))
       );

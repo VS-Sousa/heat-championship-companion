@@ -379,6 +379,8 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'detail.bestResult': 'Melhor resultado',
     'detail.bestFinish': 'Melhor',
     'detail.trackDrivers': 'Histórico dos pilotos na pista',
+    'detail.trackCars': 'Histórico dos carros na pista',
+    'detail.titleStats': '{{points}} pts · {{wins}}V · {{podiums}}P',
 
     'common.details': 'Detalhes',
     'common.remove': 'Remover',
@@ -1041,6 +1043,8 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     'detail.bestResult': 'Best result',
     'detail.bestFinish': 'Best',
     'detail.trackDrivers': 'Driver history at this track',
+    'detail.trackCars': 'Car history at this track',
+    'detail.titleStats': '{{points}} pts · {{wins}}W · {{podiums}}P',
 
     'common.details': 'Details',
     'common.remove': 'Remove',

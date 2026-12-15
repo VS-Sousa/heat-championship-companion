@@ -304,6 +304,9 @@ racesRouter.get('/breakdown/car/:id/by-track', async (req, res) =>
 racesRouter.get('/tracks/:trackId/driver-history', async (req, res) =>
   res.json(await stats.trackDrivers(req.params.trackId))
 );
+racesRouter.get('/tracks/:trackId/car-history', async (req, res) =>
+  res.json(await stats.trackCars(req.params.trackId))
+);
 racesRouter.get('/tracks/:trackId/corner-spins', async (req, res) =>
   res.json(await stats.trackCornerSpins(req.params.trackId))
 );

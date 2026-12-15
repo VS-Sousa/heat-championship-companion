@@ -6,6 +6,7 @@ import { ChampionshipsService } from '../../core/services/championships.service'
 import { RacesService } from '../../core/services/races.service';
 import { TracksService } from '../../core/services/tracks.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -25,6 +26,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
     FormsModule,
     RouterLink,
     TranslatePipe,
+    LocalDatePipe,
     SearchableSelectComponent,
     EmptyStateComponent,
   ],
@@ -155,7 +157,12 @@ export class RacesComponent implements OnInit {
         : this.i18n.t('races.championshipRace');
       return `${champName} · ${this.i18n.t('championships.round')} ${race.roundNumber}`;
     }
-    return race.name?.trim() || race.abbreviation?.trim() || this.i18n.t('races.standaloneRace');
+    const named = race.name?.trim() || race.abbreviation?.trim();
+    if (named) return named;
+    const track = race.trackId
+      ? this.tracksById()[race.trackId]?.name?.trim()
+      : undefined;
+    return track ? `${track} Sprint` : this.i18n.t('races.standaloneRace');
   }
 
   trackName(trackId?: string): string {

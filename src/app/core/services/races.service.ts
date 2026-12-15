@@ -16,6 +16,7 @@ import {
   ResultHistoryRow,
   TrackCornerSpinRow,
   TrackDriverHistoryRow,
+  TrackCarHistoryRow,
 } from '../models/domain.models';
 
 @Injectable({ providedIn: 'root' })
@@ -98,6 +99,10 @@ export class RacesService {
 
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.provider.races.getTrackDriverHistory(trackId);
+  }
+
+  getTrackCarHistory(trackId: string): Promise<TrackCarHistoryRow[]> {
+    return this.provider.races.getTrackCarHistory(trackId);
   }
 
   getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]> {

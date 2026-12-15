@@ -15,6 +15,7 @@ import { RacesService } from '../../core/services/races.service';
 import { SessionService } from '../../core/services/session.service';
 import { TracksService } from '../../core/services/tracks.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
@@ -22,7 +23,7 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
 @Component({
   selector: 'app-race-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe],
   templateUrl: './race-detail.component.html',
 })
 export class RaceDetailComponent implements OnInit {

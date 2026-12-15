@@ -786,6 +786,8 @@ export class SupabaseChampionshipsRepo implements ChampionshipsRepository {
             carName: carEntity?.name ?? car?.carName,
             carColorHex: carEntity?.colorHex,
             points: champ.points,
+            wins: champ.wins,
+            podiums: champ.podiums,
           });
           continue;
         }
@@ -861,7 +863,8 @@ export class SupabaseChampionshipsRepo implements ChampionshipsRepository {
     const wins: TitleWin[] = [];
     for (const championship of championships) {
       const standings = await this.getStandings(championship.id);
-      if (this.championOf(standings)?.driverId !== driverId) continue;
+      const champ = this.championOf(standings);
+      if (champ?.driverId !== driverId) continue;
       const car = await this.bestCarForDriverInChampionship(
         championship.id,
         driverId
@@ -874,6 +877,9 @@ export class SupabaseChampionshipsRepo implements ChampionshipsRepository {
         carId: car?.carId,
         carName: car?.carName,
         driverId,
+        points: champ.points,
+        wins: champ.wins,
+        podiums: champ.podiums,
       });
     }
     return wins.sort((a, b) => b.editionNumber - a.editionNumber);
@@ -904,6 +910,9 @@ export class SupabaseChampionshipsRepo implements ChampionshipsRepository {
         carName: car.carName,
         driverId: champ.driverId,
         driverName: driver ? formatDriverName(driver) : champ.driverName,
+        points: champ.points,
+        wins: champ.wins,
+        podiums: champ.podiums,
       });
     }
     return wins.sort((a, b) => b.editionNumber - a.editionNumber);

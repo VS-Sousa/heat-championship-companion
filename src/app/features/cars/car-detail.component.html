@@ -39,12 +39,25 @@
     <section class="heat-panel p-5">
       <h2 class="mb-3 font-display text-2xl">{{ 'detail.titles' | t }}</h2>
       @for (t of titles(); track t.championshipId) {
-        <p class="border-b border-heat-border py-2 text-sm">
-          {{ t.driverName }} ·
-          <a [routerLink]="['/championships', t.championshipId]" class="hover:text-heat-yellow">
-            {{ t.championshipName }} · {{ t.season }}
-          </a>
-        </p>
+        <div class="border-b border-heat-border py-2 text-sm">
+          <p>
+            {{ t.driverName }} ·
+            <a [routerLink]="['/championships', t.championshipId]" class="hover:text-heat-yellow">
+              {{ t.championshipName }} · {{ t.season }}
+            </a>
+          </p>
+          <p class="font-mono text-xs text-heat-muted">
+            {{
+              'detail.titleStats'
+                | t
+                  : {
+                      points: t.points ?? 0,
+                      wins: t.wins ?? 0,
+                      podiums: t.podiums ?? 0,
+                    }
+            }}
+          </p>
+        </div>
       } @empty {
         <p class="text-heat-muted">{{ 'detail.noTitles' | t }}</p>
       }
@@ -94,7 +107,7 @@
           <tbody>
             @for (row of history(); track row.raceId + row.driverId) {
               <tr class="border-b border-heat-border">
-                <td class="py-2">{{ row.racedAt || '—' }}</td>
+                <td class="py-2">{{ row.racedAt | localDate }}</td>
                 <td class="py-2">
                   <a [routerLink]="['/drivers', row.driverId]" class="hover:text-heat-yellow">
                     {{ row.driverName }}

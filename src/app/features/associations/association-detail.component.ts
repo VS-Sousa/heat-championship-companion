@@ -14,6 +14,7 @@ import { DriversService } from '../../core/services/drivers.service';
 import { RacesService } from '../../core/services/races.service';
 import { TracksService } from '../../core/services/tracks.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
@@ -23,7 +24,7 @@ const PAGE_SIZE = 10;
 @Component({
   selector: 'app-association-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, BadgeLeadersPanelComponent],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, BadgeLeadersPanelComponent],
   templateUrl: './association-detail.component.html',
 })
 export class AssociationDetailComponent implements OnInit {
@@ -135,7 +136,12 @@ export class AssociationDetailComponent implements OnInit {
   }
 
   raceLabel(race: Race): string {
-    return race.name?.trim() || race.abbreviation?.trim() || '—';
+    const named = race.name?.trim() || race.abbreviation?.trim();
+    if (named) return named;
+    const track = race.trackId
+      ? this.tracksById()[race.trackId]?.name?.trim()
+      : undefined;
+    return track ? `${track} Sprint` : '—';
   }
 
   readonly formatDriverName = formatDriverName;

@@ -14,6 +14,7 @@ import {
   ResultHistoryRow,
   TrackCornerSpinRow,
   TrackDriverHistoryRow,
+  TrackCarHistoryRow,
 } from '../../../models/domain.models';
 import { formatDriverName } from '../../../utils/driver-display';
 import { DataProvider, RacesRepository } from '../../data-provider';
@@ -377,6 +378,44 @@ export class PreviewRacesRepo implements RacesRepository {
           ? row.position
           : Math.min(current.bestFinish, row.position);
       grouped.set(row.driverId, current);
+    }
+    return [...grouped.values()]
+      .map(({ finishSum, finishCount, ...row }) => ({
+        ...row,
+        avgFinish: finishCount ? finishSum / finishCount : null,
+      }))
+      .sort((a, b) => b.wins - a.wins || b.races - a.races);
+  }
+
+  async getTrackCarHistory(trackId: string): Promise<TrackCarHistoryRow[]> {
+    const history = await this.buildHistory({ trackId });
+    const grouped = new Map<
+      string,
+      TrackCarHistoryRow & { finishSum: number; finishCount: number }
+    >();
+    for (const row of history) {
+      const current = grouped.get(row.carId) ?? {
+        carId: row.carId,
+        carName: row.carName,
+        colorHex: row.carColorHex,
+        races: 0,
+        wins: 0,
+        podiums: 0,
+        avgFinish: null,
+        bestFinish: null,
+        finishSum: 0,
+        finishCount: 0,
+      };
+      current.races += 1;
+      if (row.position === 1) current.wins += 1;
+      if (row.position <= 3) current.podiums += 1;
+      current.finishSum += row.position;
+      current.finishCount += 1;
+      current.bestFinish =
+        current.bestFinish === null
+          ? row.position
+          : Math.min(current.bestFinish, row.position);
+      grouped.set(row.carId, current);
     }
     return [...grouped.values()]
       .map(({ finishSum, finishCount, ...row }) => ({

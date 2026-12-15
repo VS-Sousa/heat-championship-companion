@@ -156,7 +156,7 @@
           <p class="text-sm text-heat-muted">
             {{ trackName(race.trackId) }}
             @if (race.racedAt) {
-              · {{ race.racedAt }}
+              · {{ race.racedAt | localDate }}
             }
           </p>
         </a>

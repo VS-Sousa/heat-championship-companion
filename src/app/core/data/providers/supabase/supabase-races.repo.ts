@@ -15,6 +15,7 @@ import {
   TelemetryEvent,
   TrackCornerSpinRow,
   TrackDriverHistoryRow,
+  TrackCarHistoryRow,
 } from '../../../models/domain.models';
 import { mapRace, mapRaceResult } from '../../../services/mappers';
 import { SupabaseService } from '../../../services/supabase.service';
@@ -400,6 +401,46 @@ export class SupabaseRacesRepo implements RacesRepository {
     return [...byDriver.values()]
       .map((row) => {
         const finishes = history.filter((h) => h.driverId === row.driverId);
+        return {
+          ...row,
+          avgFinish:
+            finishes.length > 0
+              ? finishes.reduce((s, h) => s + h.position, 0) / finishes.length
+              : null,
+        };
+      })
+      .sort((a, b) => b.wins - a.wins || b.races - a.races);
+  }
+
+  async getTrackCarHistory(trackId: string): Promise<TrackCarHistoryRow[]> {
+    const history = (await this.buildHistory({ trackId })).filter(
+      (row) => row.trackId === trackId
+    );
+    const byCar = new Map<string, TrackCarHistoryRow>();
+    for (const row of history) {
+      const current = byCar.get(row.carId) ?? {
+        carId: row.carId,
+        carName: row.carName,
+        colorHex: row.carColorHex,
+        races: 0,
+        wins: 0,
+        podiums: 0,
+        avgFinish: null,
+        bestFinish: null,
+      };
+      current.races += 1;
+      if (row.position === 1) current.wins += 1;
+      if (row.position <= 3) current.podiums += 1;
+      current.bestFinish =
+        current.bestFinish === null
+          ? row.position
+          : Math.min(current.bestFinish, row.position);
+      byCar.set(row.carId, current);
+    }
+
+    return [...byCar.values()]
+      .map((row) => {
+        const finishes = history.filter((h) => h.carId === row.carId);
         return {
           ...row,
           avgFinish:

@@ -13,6 +13,7 @@ import { RacesService } from '../../core/services/races.service';
 import { TracksService } from '../../core/services/tracks.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { formatLocalDate } from '../../core/i18n/format-local-date';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { BadgeLeadersPanelComponent } from '../../shared/components/badge-leaders-panel/badge-leaders-panel.component';
 import {
@@ -299,7 +300,7 @@ export class BadgesComponent implements OnInit {
   raceDate(raceId?: string): string {
     if (!raceId) return '—';
     const racedAt = this.racesById()[raceId]?.racedAt;
-    return racedAt ? racedAt.slice(0, 10) : '—';
+    return formatLocalDate(racedAt, this.i18n.lang());
   }
 
   raceLabel(raceId?: string): string {
@@ -309,7 +310,7 @@ export class BadgesComponent implements OnInit {
     if (race.name?.trim()) return race.name;
     if (race.abbreviation?.trim()) return race.abbreviation;
     if (race.trackId && this.trackNames()[race.trackId]) {
-      return this.trackNames()[race.trackId];
+      return `${this.trackNames()[race.trackId]} Sprint`;
     }
     if (race.roundNumber != null) {
       return `${this.i18n.t('championships.round')} ${race.roundNumber}`;

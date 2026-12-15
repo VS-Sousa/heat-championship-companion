@@ -759,7 +759,12 @@ export class LogRaceComponent implements OnInit {
     }
   }
 
+  canAddEntryRow(): boolean {
+    return this.entries().length < this.cars().length;
+  }
+
   addEntryRow(): void {
+    if (!this.canAddEntryRow()) return;
     const next = this.entries().length + 1;
     this.entries.update((rows) => [
       ...rows,
@@ -841,25 +846,32 @@ export class LogRaceComponent implements OnInit {
   driverOptions(rowIndex: number): SearchableSelectOption[] {
     this.i18n.lang();
     const row = this.entries()[rowIndex];
-    return this.drivers().map((driver) => {
-      const legend = driver.isLegend ? ` ${this.i18n.t('logRace.legend')}` : '';
-      return {
-        value: driver.id,
-        label: `${formatDriverName(driver)}${legend}`,
-        disabled:
-          (this.isDriverTaken(driver.id, rowIndex) && row?.driverId !== driver.id) ||
-          (this.isLegendCarBlocked(driver, rowIndex) && row?.driverId !== driver.id),
-      };
-    });
+    return this.drivers()
+      .filter((driver) => {
+        if (row?.driverId === driver.id) return true;
+        if (this.isDriverTaken(driver.id, rowIndex)) return false;
+        if (this.isLegendCarBlocked(driver, rowIndex)) return false;
+        return true;
+      })
+      .map((driver) => {
+        const legend = driver.isLegend ? ` ${this.i18n.t('logRace.legend')}` : '';
+        return {
+          value: driver.id,
+          label: `${formatDriverName(driver)}${legend}`,
+        };
+      });
   }
 
   carOptions(rowIndex: number): SearchableSelectOption[] {
     const row = this.entries()[rowIndex];
-    return this.cars().map((car) => ({
-      value: car.id,
-      label: car.name,
-      disabled: this.isCarTaken(car.id, rowIndex) && row?.carId !== car.id,
-    }));
+    return this.cars()
+      .filter(
+        (car) => row?.carId === car.id || !this.isCarTaken(car.id, rowIndex),
+      )
+      .map((car) => ({
+        value: car.id,
+        label: car.name,
+      }));
   }
 
   isCarTaken(carId: string, rowIndex: number): boolean {

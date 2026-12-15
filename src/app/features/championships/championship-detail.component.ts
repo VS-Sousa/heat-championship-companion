@@ -1,7 +1,16 @@
 import { NgClass } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { distinctUntilChanged, filter, map } from 'rxjs';
 import {
   Car,
   Championship,
@@ -27,6 +36,7 @@ import { GarageUpgradesService } from '../../core/services/garage-upgrades.servi
 import { SessionService } from '../../core/services/session.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TrackRaffleModalComponent } from '../../shared/components/track-raffle/track-raffle-modal.component';
 import {
   SearchableSelectComponent,
@@ -81,6 +91,7 @@ interface ChartLayout {
     RouterLink,
     FormsModule,
     TranslatePipe,
+    LocalDatePipe,
     TrackRaffleModalComponent,
     SearchableSelectComponent,
     BadgeLeadersPanelComponent,
@@ -92,6 +103,7 @@ interface ChartLayout {
 export class ChampionshipDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly championshipsService = inject(ChampionshipsService);
   private readonly racesService = inject(RacesService);
   private readonly tracksService = inject(TracksService);
@@ -277,10 +289,19 @@ export class ChampionshipDetailComponent implements OnInit {
 
   readonly matrixDrivers = computed(() => this.progression().series);
 
-  async ngOnInit(): Promise<void> {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
-    await this.load(id);
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        filter((id): id is string => !!id),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        this.closeRaceModal();
+        this.cancelEditPlanned();
+        void this.load(id);
+      });
   }
 
   trackName(id?: string): string {
@@ -769,6 +790,7 @@ export class ChampionshipDetailComponent implements OnInit {
           gridPosition: r.gridPosition,
           position: r.position,
           pointsAwarded: r.pointsAwarded,
+          driverOfTheDay: r.driverOfTheDay,
         };
       });
       this.raceModal.set({ race, results, loading: false });

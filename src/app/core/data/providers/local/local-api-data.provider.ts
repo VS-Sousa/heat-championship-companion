@@ -35,6 +35,7 @@ import {
   Track,
   TrackCornerSpinRow,
   TrackDriverHistoryRow,
+  TrackCarHistoryRow,
 } from '../../../models/domain.models';
 import { SessionService } from '../../../services/session.service';
 import {
@@ -452,6 +453,12 @@ class LocalRacesRepo implements RacesRepository {
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]> {
     return this.api.get<TrackDriverHistoryRow[]>(
       `/races/tracks/${trackId}/driver-history`
+    );
+  }
+
+  getTrackCarHistory(trackId: string): Promise<TrackCarHistoryRow[]> {
+    return this.api.get<TrackCarHistoryRow[]>(
+      `/races/tracks/${trackId}/car-history`
     );
   }
 

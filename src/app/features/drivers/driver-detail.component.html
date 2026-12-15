@@ -37,14 +37,27 @@
     <section class="heat-panel p-5">
       <h2 class="mb-3 font-display text-2xl">{{ 'detail.titles' | t }}</h2>
       @for (t of titles(); track t.championshipId) {
-        <p class="border-b border-heat-border py-2 text-sm">
-          <a [routerLink]="['/championships', t.championshipId]" class="hover:text-heat-yellow">
-            {{ t.championshipName }} · {{ t.season }}
-          </a>
-          @if (t.carName) {
-            · {{ t.carName }}
-          }
-        </p>
+        <div class="border-b border-heat-border py-2 text-sm">
+          <p>
+            <a [routerLink]="['/championships', t.championshipId]" class="hover:text-heat-yellow">
+              {{ t.championshipName }} · {{ t.season }}
+            </a>
+            @if (t.carName) {
+              · {{ t.carName }}
+            }
+          </p>
+          <p class="font-mono text-xs text-heat-muted">
+            {{
+              'detail.titleStats'
+                | t
+                  : {
+                      points: t.points ?? 0,
+                      wins: t.wins ?? 0,
+                      podiums: t.podiums ?? 0,
+                    }
+            }}
+          </p>
+        </div>
       } @empty {
         <p class="text-heat-muted">{{ 'detail.noTitles' | t }}</p>
       }
@@ -120,7 +133,7 @@
           <tbody>
             @for (row of history(); track row.raceId + row.driverId) {
               <tr class="border-b border-heat-border">
-                <td class="py-2">{{ row.racedAt || '—' }}</td>
+                <td class="py-2">{{ row.racedAt | localDate }}</td>
                 <td class="py-2">
                   @if (row.trackId) {
                     <a [routerLink]="['/tracks', row.trackId]" class="hover:text-heat-yellow">
@@ -176,7 +189,7 @@
       <div class="space-y-2">
         @for (award of group.awards; track award.id) {
           <div class="border-b border-heat-border py-2 text-sm">
-            <p class="font-mono text-heat-yellow">{{ award.awardedAt.slice(0, 10) }}</p>
+            <p class="font-mono text-heat-yellow">{{ award.awardedAt | localDate }}</p>
             @if (award.raceId) {
               <a
                 [routerLink]="['/races', award.raceId]"

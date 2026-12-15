@@ -34,6 +34,7 @@ import {
   Track,
   TrackCornerSpinRow,
   TrackDriverHistoryRow,
+  TrackCarHistoryRow,
 } from '../models/domain.models';
 import { StorageMode } from './storage-mode';
 
@@ -192,6 +193,7 @@ export interface RacesRepository {
   getCarBreakdownByDriver(carId: string): Promise<BreakdownStatRow[]>;
   getCarBreakdownByTrack(carId: string): Promise<BreakdownStatRow[]>;
   getTrackDriverHistory(trackId: string): Promise<TrackDriverHistoryRow[]>;
+  getTrackCarHistory(trackId: string): Promise<TrackCarHistoryRow[]>;
   /** Spin counts per logical corner order for completed races on this track. */
   getTrackCornerSpins(trackId: string): Promise<TrackCornerSpinRow[]>;
   listByAssociation(associationId: string): Promise<Race[]>;

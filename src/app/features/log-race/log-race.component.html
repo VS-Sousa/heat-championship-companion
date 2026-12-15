@@ -257,7 +257,7 @@
           <h2 class="font-display text-xl tracking-wider sm:text-2xl">
             {{ 'logRace.entries' | t }}
           </h2>
-          @if (!isChampionshipMode()) {
+          @if (!isChampionshipMode() && canAddEntryRow()) {
             <button
               type="button"
               class="heat-btn-secondary w-full sm:w-auto"

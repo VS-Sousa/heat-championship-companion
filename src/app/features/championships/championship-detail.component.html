@@ -623,7 +623,7 @@
                 <p class="text-sm text-heat-muted">
                   {{ trackName(race.trackId) }}
                   @if (race.racedAt) {
-                    · {{ race.racedAt }}
+                    · {{ race.racedAt | localDate }}
                   }
                 </p>
                 @if (race.status === 'cancelled' && race.cancelReason) {
@@ -818,23 +818,66 @@
       </h2>
       @for (row of hall(); track row.championshipId) {
         <div class="mb-3 border-b border-heat-border pb-3 last:mb-0 last:border-0 last:pb-0">
-          <a
-            [routerLink]="['/championships', row.championshipId]"
-            class="font-display text-lg tracking-wider hover:text-heat-yellow sm:text-xl"
-          >
-            {{ row.championshipName }} · E{{ row.editionNumber }}
-          </a>
-          <p class="text-sm text-heat-muted">
-            @if (row.driverName) {
-              {{ row.driverName }}
-              @if (row.carName) {
-                · {{ row.carName }}
+          @if (row.driverName) {
+            <p class="font-display text-lg tracking-wider text-heat-ink sm:text-xl">
+              @if (row.driverId) {
+                <a
+                  [routerLink]="['/drivers', row.driverId]"
+                  class="hover:text-heat-yellow"
+                >
+                  {{ row.driverName }}
+                </a>
+              } @else {
+                {{ row.driverName }}
               }
-              · {{ row.points }} {{ 'championships.pts' | t }}
-            } @else {
+            </p>
+            <p class="text-sm text-heat-muted">
+              @if (row.carName) {
+                <span class="inline-flex items-center gap-2">
+                  <span
+                    class="inline-block h-2.5 w-2.5 rounded-sm"
+                    [style.background]="row.carColorHex || '#888'"
+                  ></span>
+                  @if (row.carId) {
+                    <a
+                      [routerLink]="['/cars', row.carId]"
+                      class="hover:text-heat-yellow"
+                    >
+                      {{ row.carName }}
+                    </a>
+                  } @else {
+                    {{ row.carName }}
+                  }
+                </span>
+                ·
+              }
+              {{
+                'detail.titleStats'
+                  | t
+                    : {
+                        points: row.points ?? 0,
+                        wins: row.wins ?? 0,
+                        podiums: row.podiums ?? 0,
+                      }
+              }}
+            </p>
+            <a
+              [routerLink]="['/championships', row.championshipId]"
+              class="mt-1 inline-block text-sm text-heat-muted hover:text-heat-yellow"
+            >
+              {{ row.championshipName }} · E{{ row.editionNumber }}
+            </a>
+          } @else {
+            <a
+              [routerLink]="['/championships', row.championshipId]"
+              class="font-display text-lg tracking-wider hover:text-heat-yellow sm:text-xl"
+            >
+              {{ row.championshipName }} · E{{ row.editionNumber }}
+            </a>
+            <p class="text-sm text-heat-muted">
               {{ 'championships.noChampionYet' | t }}
-            }
-          </p>
+            </p>
+          }
         </div>
       }
     </section>
@@ -870,7 +913,7 @@
             <p class="text-sm text-heat-muted">
               {{ trackName(modal.race.trackId) }}
               @if (modal.race.racedAt) {
-                · {{ modal.race.racedAt }}
+                · {{ modal.race.racedAt | localDate }}
               }
             </p>
           </div>
@@ -894,6 +937,13 @@
                 </div>
                 <p class="font-display text-lg tracking-wider">
                   {{ formatDriverName(row) }}
+                  @if (row.driverOfTheDay) {
+                    <span
+                      class="ml-1 text-heat-yellow"
+                      [attr.title]="'logRace.driverOfDay' | t"
+                      >★</span
+                    >
+                  }
                 </p>
                 <p class="flex items-center gap-2 text-sm text-heat-muted">
                   <span
@@ -937,6 +987,13 @@
                       >
                         {{ formatDriverName(row) }}
                       </a>
+                      @if (row.driverOfTheDay) {
+                        <span
+                          class="ml-1 text-heat-yellow"
+                          [attr.title]="'logRace.driverOfDay' | t"
+                          >★</span
+                        >
+                      }
                     </td>
                     <td class="py-2 pr-2">
                       <span class="inline-flex items-center gap-2">

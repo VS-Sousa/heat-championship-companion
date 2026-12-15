@@ -179,7 +179,7 @@ export async function seriesChampions(seriesId:string) {
     const base={championshipId:c.id,championshipName:c.name,season:c.season,editionNumber:c.editionNumber,finishedAt:c.finishedAt};
     if (c.isActive && !c.finishedAt) return base;
     const champion=await championOf(c.id); if (!champion) return base;
-    return {...base,driverId:champion.driverId,driverName:formatDriverName({name:champion.driverName,nickname:champion.nickname}),nickname:champion.nickname,...await bestCar(c.id,champion.driverId),points:champion.points};
+    return {...base,driverId:champion.driverId,driverName:formatDriverName({name:champion.driverName,nickname:champion.nickname}),nickname:champion.nickname,...await bestCar(c.id,champion.driverId),points:champion.points,wins:champion.wins,podiums:champion.podiums};
   }));
 }
 
@@ -200,7 +200,7 @@ export async function titleWins(filter?:{driverId?:string;carId?:string}) {
   for(const c of champs){ const champion=await championOf(c.id); if(!champion)continue; const car=await bestCar(c.id,champion.driverId);
     if(filter?.driverId && champion.driverId!==filter.driverId)continue;
     if(filter?.carId && car?.carId!==filter.carId)continue;
-    wins.push({championshipId:c.id,championshipName:c.name,season:c.season,editionNumber:c.editionNumber,...car,driverId:champion.driverId,driverName:champion.driverName});
+    wins.push({championshipId:c.id,championshipName:c.name,season:c.season,editionNumber:c.editionNumber,...car,driverId:champion.driverId,driverName:champion.driverName,points:champion.points,wins:champion.wins,podiums:champion.podiums});
   }
   return wins.sort((a,b)=>b.editionNumber-a.editionNumber);
 }

@@ -150,8 +150,9 @@ export class SearchableSelectComponent implements ControlValueAccessor {
 
   filteredOptions(): SearchableSelectOption[] {
     const q = this.normalize(this.query());
-    if (!q) return this.options;
-    return this.options.filter((o) =>
+    const available = this.options.filter((o) => !o.disabled);
+    if (!q) return available;
+    return available.filter((o) =>
       this.normalize(`${o.label} ${o.keywords ?? ''}`).includes(q)
     );
   }

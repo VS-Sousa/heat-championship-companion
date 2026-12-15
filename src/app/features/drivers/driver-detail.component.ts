@@ -13,6 +13,7 @@ import { DriversService } from '../../core/services/drivers.service';
 import { RacesService } from '../../core/services/races.service';
 import { ChampionshipsService } from '../../core/services/championships.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { formatDriverName } from '../../core/utils/driver-display';
 import { DialogEscDirective } from '../../shared/directives/dialog-esc.directive';
@@ -30,7 +31,7 @@ export interface GroupedBadge {
 @Component({
   selector: 'app-driver-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, DialogEscDirective],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe, DialogEscDirective],
   templateUrl: './driver-detail.component.html',
 })
 export class DriverDetailComponent implements OnInit {

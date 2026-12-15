@@ -10,12 +10,13 @@ import { CarsService } from '../../core/services/cars.service';
 import { RacesService } from '../../core/services/races.service';
 import { ChampionshipsService } from '../../core/services/championships.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-car-detail',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, LocalDatePipe],
   templateUrl: './car-detail.component.html',
 })
 export class CarDetailComponent implements OnInit {

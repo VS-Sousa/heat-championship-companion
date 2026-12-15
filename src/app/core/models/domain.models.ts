@@ -426,6 +426,7 @@ export interface RaceResultDetailRow {
   gridPosition: number;
   position: number;
   pointsAwarded: number;
+  driverOfTheDay?: boolean;
 }
 
 export interface DriverStatRow {
@@ -464,6 +465,8 @@ export interface SeriesChampionRow {
   carName?: string;
   carColorHex?: string;
   points?: number;
+  wins?: number;
+  podiums?: number;
 }
 
 export interface GlobalChampionRow {
@@ -487,6 +490,9 @@ export interface TitleWin {
   carName?: string;
   driverId?: string;
   driverName?: string;
+  points?: number;
+  wins?: number;
+  podiums?: number;
 }
 
 export interface ResultHistoryRow {
@@ -530,6 +536,17 @@ export interface TrackDriverHistoryRow {
   driverId: string;
   driverName: string;
   nickname?: string;
+  races: number;
+  wins: number;
+  podiums: number;
+  avgFinish: number | null;
+  bestFinish: number | null;
+}
+
+export interface TrackCarHistoryRow {
+  carId: string;
+  carName: string;
+  colorHex?: string;
   races: number;
   wins: number;
   podiums: number;
